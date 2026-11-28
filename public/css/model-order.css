@@ -64,3 +64,5 @@ html[data-theme="dark"] .model-checkout-body h3 { color: #fff !important; }
 .model-ice-cream-card .model-product-photo img[src*="sorvete-pistache-copo"]{object-fit:contain;object-position:center;background:#c79c72}
 
 .model-ice-cream-card .model-product-photo img[src*="sorvete-ninho-trufado-copo"]{object-fit:contain;object-position:center;background:#c79c72}
+
+.model-toast-link{color:#fff;font-weight:700;text-decoration:underline;margin-left:4px;white-space:nowrap}

@@ -781,6 +781,7 @@ html[data-theme="dark"] .welcome-admin-row code{color:#e2c6f5}
 
 .truffled-flavor-card img{width:100%;height:130px;object-fit:cover;border-radius:10px}
 .product-active-row input[type=url]{min-width:220px;max-width:100%}
+.product-active-row select[name=active],.truffle-card-head select[name=active]{min-width:140px;padding:8px 10px}
 /* Trufados: cards com contraste claro entre fundo e texto (claro e escuro) */
 .truffled-flavor-card strong{color:var(--ink)}
 .truffled-flavor-card span{color:var(--purple2);font-weight:600}
