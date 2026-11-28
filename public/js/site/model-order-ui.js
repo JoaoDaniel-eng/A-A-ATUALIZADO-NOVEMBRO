@@ -1,184 +1,1090 @@
 // Cardápio, montagem, sacola e checkout no visual do modelo personalizado, integrado ao meu-acai-main.
 (() => {
-  const root = () => document.querySelector('#model-order');
-  const state = { store: null, menu: null, products: [], zones: [], schedule: [], scheduleValue: '', cartRevision: 0, category: 'Todos', active: null, cart: [], draft: null, drawer: false, checkout: false, step: 0, customerName: '', phone: '', address: '', notes: '', payment: 'Pix', spoons: 0, coupon: '', couponData: null, delivery: 'delivery', zoneId: '', toast: '', submitting: false };
-  const money = cents => (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const typeName = type => type === 'traditional' ? 'Açaí Tradicional' : type === 'ice_cream' ? 'Sorvetes' : 'Açaís Trufados';
-  const imageFor = product => {
-    const source = product?.image_url || (product?.type === 'traditional' ? '/images/acai-tradicional.webp' : '/images/ninho-trufado-chocolate.webp');
-    const normalizedName = String(product?.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR');
+  const root = () => document.querySelector("#model-order");
+  const DETAILS_KEY = "acaiCustomerDetails";
+  const FAVORITES_KEY = "acaiModelFavorites";
+  const MAX_LAYERS = 20;
+  const LAYER_DISCOUNT_CENTS = 100;
+  const state = {
+    store: null,
+    menu: null,
+    products: [],
+    zones: [],
+    schedule: [],
+    scheduleValue: "",
+    cartRevision: 0,
+    category: "Todos",
+    active: null,
+    cart: [],
+    favorites: [],
+    draft: null,
+    drawer: false,
+    checkout: false,
+    step: 0,
+    customerName: "",
+    phone: "",
+    address: "",
+    notes: "",
+    payment: "Pix",
+    spoons: 0,
+    coupon: "",
+    couponData: null,
+    delivery: "delivery",
+    zoneId: "",
+    toast: "",
+    submitting: false,
+    rememberDetails: true,
+  };
+  const money = (cents) =>
+    (Number(cents || 0) / 100).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+  const esc = (value) =>
+    String(value ?? "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+  const typeName = (type) =>
+    type === "traditional"
+      ? "Açaí Tradicional"
+      : type === "ice_cream"
+        ? "Sorvetes"
+        : "Açaís Trufados";
+  const imageFor = (product) => {
+    const source =
+      product?.image_url ||
+      (product?.type === "traditional"
+        ? "/images/acai-tradicional.webp"
+        : "/images/ninho-trufado-chocolate.webp");
+    const normalizedName = String(product?.name || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLocaleLowerCase("pt-BR");
     const galleryPhotos = [
-      { match: 'acai tradicional', image: '/images/acai-tradicional-cliente.webp' },
-      { match: 'ninho com brigadeiro e nutella', image: '/images/acai-ninho-brigadeiro.webp' },
-      { match: 'brigadeiro e nutella com maracuja', image: '/images/acai-ninho-tropical.webp' },
-      { match: 'brigadeiro com nutella e pacoca', image: '/images/acai-ninho-dourado.webp' },
-      { match: 'pistache', image: '/images/sorvete-pistache-copo-card.webp' },
-      { match: 'flocos', image: '/images/sorvete-flocos-copo-card.webp' },
-      { match: 'ninho trufado', image: '/images/sorvete-ninho-trufado-copo-card.webp' },
-      { match: 'morango com chocolate', image: '/images/acai-morango-proibido.webp' },
-      { match: 'ninho com morango', image: '/images/acai-doce-tentacao.webp' },
-      { match: 'ninho com amendoim', image: '/images/acai-pecado-de-amendoim.webp' },
-      { match: 'ninho com pacoca', image: '/images/acai-ninho-dourado.webp' },
-      { match: 'maracuja', image: '/images/acai-ninho-tropical.webp' },
-      { match: 'pacoca', image: '/images/acai-ninho-dourado.webp' },
-      { match: 'brigadeiro e nutella', image: '/images/acai-ninho-brigadeiro.webp' },
-      { match: 'brigadeiro com nutella', image: '/images/acai-ninho-brigadeiro.webp' }
+      {
+        match: "acai tradicional",
+        image: "/images/acai-tradicional-cliente.webp",
+      },
+      {
+        match: "ninho com brigadeiro e nutella",
+        image: "/images/acai-ninho-brigadeiro.webp",
+      },
+      {
+        match: "brigadeiro e nutella com maracuja",
+        image: "/images/acai-ninho-tropical.webp",
+      },
+      {
+        match: "brigadeiro com nutella e pacoca",
+        image: "/images/acai-ninho-dourado.webp",
+      },
+      { match: "pistache", image: "/images/sorvete-pistache-copo-card.webp" },
+      { match: "flocos", image: "/images/sorvete-flocos-copo-card.webp" },
+      {
+        match: "ninho trufado",
+        image: "/images/sorvete-ninho-trufado-copo-card.webp",
+      },
+      {
+        match: "morango com chocolate",
+        image: "/images/acai-morango-proibido.webp",
+      },
+      { match: "ninho com morango", image: "/images/acai-doce-tentacao.webp" },
+      {
+        match: "ninho com amendoim",
+        image: "/images/acai-pecado-de-amendoim.webp",
+      },
+      { match: "ninho com pacoca", image: "/images/acai-ninho-dourado.webp" },
+      { match: "maracuja", image: "/images/acai-ninho-tropical.webp" },
+      { match: "pacoca", image: "/images/acai-ninho-dourado.webp" },
+      {
+        match: "brigadeiro e nutella",
+        image: "/images/acai-ninho-brigadeiro.webp",
+      },
+      {
+        match: "brigadeiro com nutella",
+        image: "/images/acai-ninho-brigadeiro.webp",
+      },
     ];
-    const galleryPhoto = galleryPhotos.find(item => normalizedName.includes(item.match));
-    if (galleryPhoto)
-      return galleryPhoto.image;
-    if (product?.type === 'traditional')
-      return '/images/acai-tradicional-cliente.webp';
+    const galleryPhoto = galleryPhotos.find((item) =>
+      normalizedName.includes(item.match),
+    );
+    if (galleryPhoto) return galleryPhoto.image;
+    if (product?.type === "traditional")
+      return "/images/acai-tradicional-cliente.webp";
     try {
       const url = new URL(source, window.location.origin);
-      if (normalizedName === 'ninho com chocolate' && url.origin === window.location.origin && ['/images/ninho-trufado-chocolate.webp', '/images/ninho-trufado-chocolate-640.webp'].includes(url.pathname))
-        return '/images/acai-ninho-brigadeiro.webp';
-      if (url.origin === window.location.origin && url.pathname === '/images/ninho-trufado-chocolate.webp') {
-        url.pathname = '/images/ninho-trufado-chocolate-640.webp';
+      if (
+        normalizedName === "ninho com chocolate" &&
+        url.origin === window.location.origin &&
+        [
+          "/images/ninho-trufado-chocolate.webp",
+          "/images/ninho-trufado-chocolate-640.webp",
+        ].includes(url.pathname)
+      )
+        return "/images/acai-ninho-brigadeiro.webp";
+      if (
+        url.origin === window.location.origin &&
+        url.pathname === "/images/ninho-trufado-chocolate.webp"
+      ) {
+        url.pathname = "/images/ninho-trufado-chocolate-640.webp";
         return `${url.pathname}${url.search}${url.hash}`;
       }
     } catch {}
     return source;
   };
-  const optionsBy = category => state.menu?.options?.filter(o => o.category === category) || [];
-  const productSize = (p, id) => p?.sizes?.find(s => Number(s.id) === Number(id));
-  const selectedProduct = () => state.products.find(p => String(p.id) === String(state.active?.productId));
-  const cartCount = () => state.cart.reduce((n, i) => n + i.quantity, 0);
-  const itemTotal = item => Number(item.unitPriceCents || 0) * item.quantity;
+  const optionsBy = (category) =>
+    state.menu?.options?.filter((o) => o.category === category) || [];
+  const optionById = (id) =>
+    state.menu?.options?.find((o) => Number(o.id) === Number(id));
+  const productSize = (p, id) =>
+    p?.sizes?.find((s) => Number(s.id) === Number(id));
+  const selectedProduct = () =>
+    state.products.find(
+      (p) => String(p.id) === String(state.active?.productId),
+    );
+  const cartCount = () =>
+    state.cart.reduce((n, i) => n + Number(i.quantity || 0), 0);
+  const itemTotal = (item) =>
+    Number(item.unitPriceCents || 0) * Number(item.quantity || 0);
+  const isPaidOption = (option) => Number(option?.price) > 0;
+  const layerPrice = (priceCents, layers = 1) => {
+    const base = Math.max(0, Number(priceCents) || 0);
+    const count = Math.max(
+      1,
+      Math.min(MAX_LAYERS, Math.trunc(Number(layers) || 1)),
+    );
+    return base + (count - 1) * Math.max(0, base - LAYER_DISCOUNT_CENTS);
+  };
+  const layerCount = (layers, id) =>
+    Math.max(1, Math.min(MAX_LAYERS, Math.trunc(Number(layers?.[id]) || 1)));
+  const allDraftIds = (draft) => [
+    ...new Set([
+      ...(draft?.optionIds || []),
+      ...(draft?.sauceId ? [Number(draft.sauceId)] : []),
+    ]),
+  ];
   function persistCart() {
     state.cartRevision++;
-    state.coupon = '';
+    state.coupon = "";
     state.couponData = null;
-    try { if (state.cart.length) localStorage.setItem('acaiModelCart', JSON.stringify(state.cart)); else localStorage.removeItem('acaiModelCart'); } catch {}
+    try {
+      if (state.cart.length)
+        localStorage.setItem("acaiModelCart", JSON.stringify(state.cart));
+      else localStorage.removeItem("acaiModelCart");
+    } catch {}
+  }
+  function persistFavorites() {
+    try {
+      localStorage.setItem(
+        FAVORITES_KEY,
+        JSON.stringify(state.favorites.slice(0, 20)),
+      );
+    } catch {
+      toast("Não foi possível salvar seus favoritos neste navegador.");
+    }
   }
   const subtotal = () => state.cart.reduce((n, i) => n + itemTotal(i), 0);
-  const selectedZone = () => state.zones.find(z => String(z.id) === String(state.zoneId));
-  const deliveryFee = () => state.delivery === 'pickup' || !state.cart.length ? 0 : Number(selectedZone()?.fee || 0);
-  const total = () => Math.max(0, subtotal() - Number(state.couponData?.discountCents || 0) + deliveryFee() + Number(state.spoons || 0) * Number(state.store?.spoonPriceCents || 10));
-  const visibleProducts = () => state.category === 'Todos' ? state.products : state.products.filter(p => typeName(p.type) === state.category);
-
-  function shell() { return `<div class="model-order-head"><div><span class="model-eyebrow">FEITO PRA SUA VONTADE</span><h2>Nosso cardápio</h2><p>Escolha, monte e peça do seu jeito.</p></div></div><div class="model-tabs" role="tablist">${['Todos','Açaí Tradicional','Açaís Trufados','Sorvetes'].map(c => `<button type="button" role="tab" data-model-category="${c}">${c}</button>`).join('')}</div><div class="model-grid" id="model-grid"><p class="model-empty" role="status">Carregando cardápio…</p></div><div class="model-overlay" id="model-overlay"></div><div class="model-sticky hidden" id="model-sticky"></div><div class="model-toast" id="model-toast" role="status" aria-live="polite"></div>`; }
-  function productCard(p) { const size = p.sizes.find(s => !s.soldOut) || p.sizes[0]; return `<article class="model-product-card ${p.type === 'ice_cream' ? 'model-ice-cream-card' : ''}"><div class="model-product-photo"><img src="${esc(imageFor(p))}" alt="${esc(p.name)}" loading="lazy" decoding="async"><span>${esc(typeName(p.type))}</span><button type="button" class="model-heart" aria-label="Favoritar">♡</button></div><div class="model-product-info"><h3>${esc(p.name)}</h3><p>${esc(p.description || 'Uma combinação cremosa e irresistível.')}</p><div class="model-product-bottom"><strong>A partir de<br>${money(size?.price)}</strong><button type="button" class="model-add" data-model-open="${p.id}">Montar <b>›</b></button></div></div></article>`; }
-  function renderCatalog() { const r = root(); if (!r) return; r.querySelectorAll('[data-model-category]').forEach(b => b.classList.toggle('selected', b.dataset.modelCategory === state.category)); const grid = r.querySelector('#model-grid'); grid.innerHTML = visibleProducts().map(productCard).join('') || '<p class="model-empty">Nenhum produto nesta categoria.</p>'; renderSticky(); }
-  function builder() { const p = selectedProduct(); if (!p) return ''; const d = state.draft || { sizeId: p.sizes.find(s => !s.soldOut)?.id || p.sizes[0]?.id, optionIds: [], quantity: 1, note: '', sauceId: null }; const opt = id => state.menu.options.find(o => Number(o.id) === Number(id)); const selected = id => d.optionIds.includes(Number(id)); const sizes = p.sizes.map(s => `<button type="button" class="model-size ${Number(d.sizeId) === Number(s.id) ? 'chosen' : ''}" data-model-size="${s.id}" ${s.soldOut ? 'disabled' : ''}><span>${esc(s.name)}</span><b>${s.soldOut ? 'Esgotado' : money(s.price)}</b></button>`).join(''); const toppings = optionsBy('topping').map(o => `<button type="button" class="model-chip ${selected(o.id) ? 'on' : ''}" data-model-option="${o.id}">${selected(o.id) ? '✓ ' : ''}${esc(o.name)} <small>grátis</small></button>`).join(''); const syrups = optionsBy('syrup').map(o => `<button type="button" class="model-chip ${Number(d.sauceId) === Number(o.id) ? 'on' : ''}" data-model-sauce="${o.id}">${esc(o.name)}</button>`).join(''); const extras = [...optionsBy('extra'), ...optionsBy('mousse')].map(o => `<button type="button" class="model-extra ${selected(o.id) ? 'on' : ''}" data-model-option="${o.id}"><span>${selected(o.id) ? '✓' : '+'}</span><b>${esc(o.name)}</b><small>+${money(o.price)}</small></button>`).join(''); const size = productSize(p, d.sizeId); const price = Number(size?.price || 0) + d.optionIds.reduce((n, id) => n + Number(opt(id)?.price || 0), 0); return `<div class="model-modal model-builder" role="dialog" aria-modal="true"><div class="model-modal-head"><button type="button" data-model-close>← Cardápio</button><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div><div class="model-builder-content"><div class="model-builder-image"><img src="${esc(imageFor(p))}" alt=""><span class="model-eyebrow">MONTE DO SEU JEITO</span><h2>${esc(p.name)}</h2><p>${esc(p.description || '')}</p></div><div class="model-builder-form"><div class="model-step"><b>01</b><div><h3>Escolha o tamanho</h3><p>O preço é atualizado na hora.</p></div></div><div class="model-sizes">${sizes}</div>${p.type === 'traditional' ? `<div class="model-step"><b>02</b><div><h3>Acompanhamentos <i>até ${state.store?.maxFreeToppings || 5} grátis</i></h3><p>Escolha suas opções favoritas.</p></div></div><div class="model-chips">${toppings}</div><div class="model-step"><b>03</b><div><h3>Escolha 1 calda <i>grátis</i></h3></div></div><div class="model-chips">${syrups}</div><div class="model-step"><b>04</b><div><h3>Adicionais e mousses <i>pagos</i></h3></div></div><div class="model-extras">${extras}</div>` : ''}<label class="model-field">Observação<textarea data-model-note rows="2" maxlength="1000" placeholder="Ex.: banana à parte">${esc(d.note)}</textarea></label><div class="model-builder-foot"><div class="model-stepper"><button type="button" data-model-qty="-">−</button><b>${d.quantity}</b><button type="button" data-model-qty="+">+</button></div><button type="button" class="model-primary" data-model-add>Adicionar · ${money(price * d.quantity)} 🛍</button></div></div></div></div>`; }
-  function cartDrawer() { const items = state.cart.map(i => `<article class="model-cart-item"><img src="${esc(imageFor(i.product))}" alt="" loading="lazy" decoding="async"><div><div class="model-cart-top"><div><h3>${esc(i.product.name)}</h3><small>${esc(productSize(i.product, i.sizeId)?.name || '')}${i.optionNames?.length ? ' · ' + esc(i.optionNames.join(', ')) : ''}</small>${i.note ? `<small>Obs.: ${esc(i.note)}</small>` : ''}</div><button type="button" data-model-remove="${i.id}" aria-label="Remover">×</button></div><div class="model-cart-bottom"><div class="model-stepper mini"><button type="button" data-model-cart-qty="${i.id}:-">−</button><b>${i.quantity}</b><button type="button" data-model-cart-qty="${i.id}:+">+</button></div><strong>${money(itemTotal(i))}</strong></div></div></article>`).join(''); return `<div class="model-modal model-drawer" role="dialog" aria-modal="true"><div class="model-modal-head"><div><span class="model-eyebrow">SEU PEDIDO</span><h2>${state.checkout ? 'Quase lá' : 'Sacola da Roça'}</h2></div><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div>${state.checkout ? checkoutView() : `<div class="model-cart-scroll">${items || `<div class="model-empty"><h3>Sua sacola está esperando</h3><p>Escolha um açaí gostoso no cardápio.</p><button type="button" class="model-primary" data-model-close>Voltar ao cardápio</button></div>`}${items ? '<button type="button" class="model-more" data-model-close>＋ Adicionar mais produtos</button>' : ''}</div><div class="model-drawer-bottom"><div class="model-coupon"><input id="model-coupon" value="${esc(state.coupon)}" placeholder="Código do cupom"><button type="button" data-model-coupon>${state.couponData ? 'Validado' : 'Aplicar'}</button></div><div class="model-sum"><span>Subtotal</span><span>${money(subtotal())}</span></div>${state.couponData ? `<div class="model-sum discount"><span>Desconto do cupom</span><span>−${money(state.couponData.discountCents)}</span></div>` : ''}<div class="model-sum"><span>${state.delivery === 'pickup' ? 'Retirada' : 'Taxa de entrega'}</span><span>${state.delivery === 'pickup' ? '—' : deliveryFee() ? money(deliveryFee()) : 'Escolha o bairro'}</span></div><div class="model-sum total"><b>Total</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-checkout ${state.cart.length ? '' : 'disabled'}>Prosseguir para identificação →</button><button type="button" class="model-link" data-model-close>Continuar escolhendo</button></div>`}</div>`; }
-  function checkoutView() { const s = state.step; return `<div class="model-checkout-steps">${['Identificação','Entrega','Pagamento'].map((x, i) => `<span class="${s === i ? 'current' : ''}">${i + 1} <small>${x}</small></span>`).join('')}</div><div class="model-checkout-body">${s === 0 ? `<h3>Como podemos te chamar?</h3><label class="model-field">Nome<input id="model-name" value="${esc(state.customerName)}" placeholder="Seu nome"></label><label class="model-field">WhatsApp<input id="model-phone" value="${esc(state.phone)}" placeholder="(00) 00000-0000" inputmode="tel"></label>` : s === 1 ? `<h3>Como quer receber?</h3><div class="model-choice"><button type="button" class="${state.delivery === 'delivery' ? 'chosen' : ''}" data-model-delivery="delivery">Entrega</button><button type="button" class="${state.delivery === 'pickup' ? 'chosen' : ''}" data-model-delivery="pickup">Retirada</button></div>${state.delivery === 'delivery' ? `<label class="model-field">Endereço<input id="model-address" value="${esc(state.address)}" placeholder="Rua, número, complemento"></label><label class="model-field">Bairro<select id="model-zone"><option value="">Selecione seu bairro</option>${state.zones.map(z => `<option value="${z.id}" ${String(state.zoneId) === String(z.id) ? 'selected' : ''}>${esc(z.name)} — ${money(z.fee)}</option>`).join('')}</select></label>` : ''}<label class="model-field">Agendamento<select id="model-schedule"><option value="">Assim que possível</option>${state.schedule.flatMap(d => d.slots.map(x => `<option value="${x.value}" ${state.scheduleValue === x.value ? 'selected' : ''}>${esc(d.label)} · ${esc(x.time)}</option>`)).join('')}</select></label><label class="model-field">Observações<textarea id="model-notes" rows="3" placeholder="Alguma observação para o pedido?">${esc(state.notes)}</textarea></label>` : `<h3>Forma de pagamento</h3>${['Pix','Cartão de crédito','Cartão de débito','Dinheiro'].map(x => `<button type="button" class="model-pay ${state.payment === x ? 'chosen' : ''}" data-model-payment="${x}">${x}<span>${state.payment === x ? '✓' : '○'}</span></button>`).join('')}<label class="model-field">Colheres descartáveis (${money(state.store?.spoonPriceCents || 10)} cada)<input id="model-spoons" type="number" min="0" max="${state.store?.maxSpoons || 10}" value="${state.spoons || 0}"></label><p class="model-warning">O pedido será registrado e a loja confirmará o pagamento.</p>`}</div><div class="model-drawer-bottom"><div class="model-sum total"><b>Total estimado</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-next>${state.step < 2 ? 'Continuar →' : state.submitting ? 'Enviando pedido…' : 'Enviar pedido'}</button>${state.step > 0 ? '<button type="button" class="model-link" data-model-back>Voltar</button>' : ''}</div>`; }
-  function renderOverlay() {
-    const r = root(), o = r.querySelector('#model-overlay');
-    const scrollTargets = ['.model-modal', '.model-cart-scroll'];
-    const savedScroll = scrollTargets.map(selector => o.querySelector(selector)?.scrollTop ?? null);
-    const pageX = window.scrollX, pageY = window.scrollY;
-    o.innerHTML = state.active ? builder() : state.drawer ? cartDrawer() : '';
-    r.classList.toggle('model-locked', Boolean(state.active || state.drawer));
-    const restoreScroll = () => {
-      scrollTargets.forEach((selector, index) => {
-        const element = o.querySelector(selector);
-        if (element && savedScroll[index] !== null) element.scrollTop = savedScroll[index];
-      });
-      if (window.scrollX !== pageX || window.scrollY !== pageY) window.scrollTo(pageX, pageY);
-    };
-    requestAnimationFrame(restoreScroll);
+  const selectedZone = () =>
+    state.zones.find((z) => String(z.id) === String(state.zoneId));
+  const deliveryFee = () =>
+    state.delivery === "pickup" || !state.cart.length
+      ? 0
+      : Number(selectedZone()?.fee || 0);
+  const total = () =>
+    Math.max(
+      0,
+      subtotal() -
+        Number(state.couponData?.discountCents || 0) +
+        deliveryFee() +
+        Number(state.spoons || 0) * Number(state.store?.spoonPriceCents || 10),
+    );
+  const visibleProducts = () =>
+    state.category === "Todos"
+      ? state.products
+      : state.products.filter((p) => typeName(p.type) === state.category);
+  function optionSummary(ids = [], layers = {}) {
+    return ids
+      .map((id) => {
+        const option = optionById(id);
+        const name = option?.name || "";
+        const count = layerCount(layers, id);
+        return name ? `${name}${count > 1 ? ` (${count} camadas)` : ""}` : "";
+      })
+      .filter(Boolean)
+      .join(", ");
   }
-  function renderSticky() { const count = document.querySelector('#cart-count'); if (count) count.textContent = String(cartCount()); const s = root()?.querySelector('#model-sticky'); if (!s) return; s.classList.toggle('hidden', !state.cart.length); s.innerHTML = `<span>🛍 <b>${cartCount()} ${cartCount() === 1 ? 'item' : 'itens'}</b></span><strong>${money(total())}</strong><button type="button" data-model-open-drawer>Finalizar pedido →</button>`; }
-  function toast(text) { const t = root()?.querySelector('#model-toast'); if (!t) return; t.textContent = text; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 3000); }
-  function openBuilder(id) { const p = state.products.find(x => Number(x.id) === Number(id)); if (!p) return; state.active = { productId: p.id }; state.draft = { sizeId: p.sizes.find(s => !s.soldOut)?.id || p.sizes[0]?.id, optionIds: [], quantity: 1, note: '', sauceId: null }; renderOverlay(); }
-  function addDraft(openDrawer = false) { const p = selectedProduct(), d = state.draft, size = productSize(p, d.sizeId); if (!p || !size) return; const ids = [...new Set(d.optionIds.concat(d.sauceId ? [Number(d.sauceId)] : []))]; const names = ids.map(id => state.menu.options.find(o => Number(o.id) === id)?.name).filter(Boolean); const unit = Number(size.price) + ids.reduce((n, id) => n + Number(state.menu.options.find(o => Number(o.id) === id)?.price || 0), 0); state.cart.push({ id: `${Date.now()}-${Math.random()}`, product: p, sizeId: size.id, optionIds: ids, optionNames: names, quantity: d.quantity, note: d.note, unitPriceCents: unit }); persistCart(); state.active = null; state.drawer = openDrawer; state.checkout = false; toast('Adicionado à sacola!'); renderCatalog(); renderOverlay(); }
-  function validateCoupon() { const code = root().querySelector('#model-coupon')?.value.trim(); if (!code) return; const revision = state.cartRevision; const q = new URLSearchParams({ code, subtotalCents: String(subtotal()), itemCount: String(cartCount()) }); api(`/coupons/validate?${q}`).then(v => { if (revision !== state.cartRevision) return; state.coupon = code; state.couponData = v; state.drawer = true; renderOverlay(); toast('Cupom validado.'); }).catch(e => toast(e.message)); }
+
+  function shell() {
+    const categories = [
+      "Todos",
+      "Açaí Tradicional",
+      "Açaís Trufados",
+      "Sorvetes",
+      "Favoritos",
+    ];
+    return `<div class="model-order-head"><div><span class="model-eyebrow">FEITO PRA SUA VONTADE</span><h2>Nosso cardápio</h2><p>Escolha, monte e peça do seu jeito.</p></div></div><div class="model-tabs" role="tablist" aria-label="Categorias do cardápio">${categories.map((c) => `<button type="button" role="tab" data-model-category="${c}" aria-selected="${c === state.category}">${c}</button>`).join("")}</div><div class="model-grid" id="model-grid"><p class="model-empty" role="status">Carregando cardápio…</p></div><div class="model-overlay" id="model-overlay"></div><div class="model-sticky hidden" id="model-sticky"></div><div class="model-toast" id="model-toast" role="status" aria-live="polite"></div>`;
+  }
+  function productCard(product) {
+    const size = product.sizes.find((s) => !s.soldOut) || product.sizes[0];
+    return `<article class="model-product-card ${product.type === "ice_cream" ? "model-ice-cream-card" : ""}"><div class="model-product-photo"><img src="${esc(imageFor(product))}" alt="${esc(product.name)}" loading="lazy" decoding="async"><span>${esc(typeName(product.type))}</span></div><div class="model-product-info"><h3>${esc(product.name)}</h3><p>${esc(product.description || "Uma combinação cremosa e irresistível.")}</p><div class="model-product-bottom"><strong>A partir de<br>${money(size?.price)}</strong><button type="button" class="model-add" data-model-open="${esc(product.id)}">Montar <b>›</b></button></div></div></article>`;
+  }
+  function favoriteCard(favorite) {
+    const product = state.products.find(
+      (p) => String(p.id) === String(favorite.productId),
+    );
+    const size = productSize(product, favorite.sizeId);
+    const missingOption = [
+      ...(favorite.optionIds || []),
+      ...(favorite.sauceId ? [favorite.sauceId] : []),
+    ].some((id) => !optionById(id));
+    const unavailable = !product || !size || size.soldOut || missingOption;
+    const summary = [
+      product?.name || "Produto indisponível",
+      size?.name || "",
+      optionSummary(
+        [
+          ...(favorite.optionIds || []),
+          ...(favorite.sauceId ? [Number(favorite.sauceId)] : []),
+        ],
+        favorite.optionLayers || {},
+      ),
+      favorite.note ? `Obs.: ${favorite.note}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return `<article class="model-favorite-card"><div class="model-favorite-copy"><span class="model-eyebrow">${esc(product ? typeName(product.type) : "FAVORITO")}</span><h3>${esc(favorite.name)}</h3><p>${esc(summary || "Combinação salva")}</p>${unavailable ? '<small class="model-favorite-unavailable">Uma opção não está mais disponível no cardápio.</small>' : ""}</div><div class="model-favorite-actions"><button type="button" class="model-add" data-model-favorite-add="${esc(favorite.id)}" ${unavailable ? "disabled" : ""}>Adicionar à sacola</button><button type="button" class="model-favorite-remove" data-model-favorite-remove="${esc(favorite.id)}" aria-label="Remover favorito ${esc(favorite.name)}">Remover</button></div></article>`;
+  }
+  function renderCatalog() {
+    const r = root();
+    if (!r) return;
+    r.querySelectorAll("[data-model-category]").forEach((button) => {
+      const active = button.dataset.modelCategory === state.category;
+      button.classList.toggle("selected", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+    const grid = r.querySelector("#model-grid");
+    if (state.category === "Favoritos") {
+      grid.innerHTML = state.favorites.length
+        ? state.favorites.map(favoriteCard).join("")
+        : '<div class="model-empty model-favorites-empty"><h3>Seus favoritos aparecem aqui</h3><p>Monte uma combinação, dê um nome e salve para pedir de novo com um toque.</p></div>';
+    } else {
+      grid.innerHTML =
+        visibleProducts().map(productCard).join("") ||
+        '<p class="model-empty">Nenhum produto nesta categoria.</p>';
+    }
+    renderSticky();
+  }
+  function optionLayerControls(option, count) {
+    if (!isPaidOption(option)) return "";
+    const price = layerPrice(option.price, count);
+    return `<div class="model-layers" aria-label="Camadas de ${esc(option.name)}"><button type="button" data-model-layer="${option.id}:-" aria-label="Diminuir camadas de ${esc(option.name)}" ${count <= 1 ? "disabled" : ""}>−</button><span>${count} ${count === 1 ? "camada" : "camadas"}</span><button type="button" data-model-layer="${option.id}:+" aria-label="Aumentar camadas de ${esc(option.name)}" ${count >= MAX_LAYERS ? "disabled" : ""}>+</button><small>${money(price)}</small></div>`;
+  }
+  function builderOption(option, draft, kind) {
+    const selected =
+      kind === "sauce"
+        ? Number(draft.sauceId) === Number(option.id)
+        : draft.optionIds.includes(Number(option.id));
+    const count = layerCount(draft.optionLayers, option.id);
+    const priceLabel = isPaidOption(option)
+      ? `+${money(option.price)} na 1ª`
+      : "grátis";
+    const attr =
+      kind === "sauce"
+        ? `data-model-sauce="${option.id}"`
+        : `data-model-option="${option.id}"`;
+    return `<div class="model-option-row"><button type="button" class="${kind === "extra" ? "model-extra" : "model-chip"} ${selected ? "on" : ""}" ${attr} aria-pressed="${selected}">${kind === "extra" ? `<span>${selected ? "✓" : "+"}</span>` : ""}<b>${esc(option.name)}</b><small>${priceLabel}</small></button>${selected ? optionLayerControls(option, count) : ""}</div>`;
+  }
+  function builder() {
+    const product = selectedProduct();
+    if (!product) return "";
+    const draft = state.draft || {
+      sizeId: product.sizes.find((s) => !s.soldOut)?.id || product.sizes[0]?.id,
+      optionIds: [],
+      optionLayers: {},
+      quantity: 1,
+      note: "",
+      sauceId: null,
+      favoriteName: "",
+    };
+    const sizes = product.sizes
+      .map(
+        (size) =>
+          `<button type="button" class="model-size ${Number(draft.sizeId) === Number(size.id) ? "chosen" : ""}" data-model-size="${size.id}" ${size.soldOut ? "disabled" : ""}><span>${esc(size.name)}</span><b>${size.soldOut ? "Esgotado" : money(size.price)}</b></button>`,
+      )
+      .join("");
+    const toppings = optionsBy("topping")
+      .map((option) => builderOption(option, draft, "option"))
+      .join("");
+    const syrups = optionsBy("syrup")
+      .map((option) => builderOption(option, draft, "sauce"))
+      .join("");
+    const extras = [...optionsBy("extra"), ...optionsBy("mousse")]
+      .map((option) => builderOption(option, draft, "extra"))
+      .join("");
+    const size = productSize(product, draft.sizeId);
+    const ids = allDraftIds(draft);
+    const unitPrice =
+      Number(size?.price || 0) +
+      ids.reduce((sum, id) => {
+        const option = optionById(id);
+        return (
+          sum +
+          (option
+            ? layerPrice(option.price, layerCount(draft.optionLayers, id))
+            : 0)
+        );
+      }, 0);
+    const traditional = product.type === "traditional";
+    return `<div class="model-modal model-builder" role="dialog" aria-modal="true" aria-label="Montar ${esc(product.name)}"><div class="model-modal-head"><button type="button" data-model-close>← Cardápio</button><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div><div class="model-builder-content"><div class="model-builder-image"><img src="${esc(imageFor(product))}" alt=""><span class="model-eyebrow">MONTE DO SEU JEITO</span><h2>${esc(product.name)}</h2><p>${esc(product.description || "")}</p></div><div class="model-builder-form"><div class="model-step"><b>01</b><div><h3>Escolha o tamanho</h3><p>O preço é atualizado na hora.</p></div></div><div class="model-sizes">${sizes}</div>${traditional ? `<div class="model-step"><b>02</b><div><h3>Acompanhamentos <i>até ${Number(state.store?.maxFreeToppings || 5)} opções</i></h3><p>Em qualquer opção paga, cada camada após a primeira custa R$ 1,00 a menos.</p></div></div><div class="model-options">${toppings || '<p class="model-muted">Nenhuma opção disponível.</p>'}</div><div class="model-step"><b>03</b><div><h3>Escolha 1 calda</h3></div></div><div class="model-options">${syrups || '<p class="model-muted">Nenhuma calda disponível.</p>'}</div><div class="model-step"><b>04</b><div><h3>Adicionais e mousses</h3></div></div><div class="model-options">${extras || '<p class="model-muted">Nenhum adicional disponível.</p>'}</div>` : ""}<label class="model-field">Observação<textarea data-model-note rows="2" maxlength="1000" placeholder="Ex.: banana à parte">${esc(draft.note)}</textarea></label><div class="model-save-favorite"><label class="model-field">Nome para salvar esta combinação<input data-model-favorite-name value="${esc(draft.favoriteName || "")}" maxlength="40" placeholder="Ex.: Meu açaí de sempre"></label><button type="button" class="model-favorite-save" data-model-save-favorite>Salvar nos favoritos</button></div><div class="model-builder-foot"><div class="model-stepper"><button type="button" data-model-qty="-" aria-label="Diminuir quantidade">−</button><b>${draft.quantity}</b><button type="button" data-model-qty="+" aria-label="Aumentar quantidade">+</button></div><button type="button" class="model-primary" data-model-add>Adicionar · ${money(unitPrice * draft.quantity)} 🛍</button></div></div></div></div>`;
+  }
+  function cartDrawer() {
+    const items = state.cart
+      .map((item) => {
+        const options =
+          optionSummary(item.optionIds || [], item.optionLayers || {}) ||
+          (item.optionNames || []).join(", ");
+        return `<article class="model-cart-item"><img src="${esc(imageFor(item.product))}" alt="" loading="lazy" decoding="async"><div><div class="model-cart-top"><div><h3>${esc(item.product.name)}</h3><small>${esc(productSize(item.product, item.sizeId)?.name || "")}${options ? ` · ${esc(options)}` : ""}</small>${item.note ? `<small>Obs.: ${esc(item.note)}</small>` : ""}</div><button type="button" data-model-remove="${esc(item.id)}" aria-label="Remover ${esc(item.product.name)}">×</button></div><div class="model-cart-bottom"><div class="model-stepper mini"><button type="button" data-model-cart-qty="${esc(item.id)}:-" aria-label="Diminuir quantidade">−</button><b>${item.quantity}</b><button type="button" data-model-cart-qty="${esc(item.id)}:+" aria-label="Aumentar quantidade">+</button></div><strong>${money(itemTotal(item))}</strong></div></div></article>`;
+      })
+      .join("");
+    return `<div class="model-modal model-drawer" role="dialog" aria-modal="true"><div class="model-modal-head"><div><span class="model-eyebrow">SEU PEDIDO</span><h2>${state.checkout ? "Quase lá" : "Sacola da Roça"}</h2></div><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div>${state.checkout ? checkoutView() : `<div class="model-cart-scroll">${items || `<div class="model-empty"><h3>Sua sacola está esperando</h3><p>Escolha um açaí gostoso no cardápio.</p><button type="button" class="model-primary" data-model-close>Voltar ao cardápio</button></div>`}${items ? '<button type="button" class="model-more" data-model-close>＋ Adicionar mais produtos</button>' : ""}</div><div class="model-drawer-bottom"><div class="model-coupon"><input id="model-coupon" value="${esc(state.coupon)}" placeholder="Código do cupom"><button type="button" data-model-coupon>${state.couponData ? "Validado" : "Aplicar"}</button></div><div class="model-sum"><span>Subtotal</span><span>${money(subtotal())}</span></div>${state.couponData ? `<div class="model-sum discount"><span>Desconto do cupom</span><span>−${money(state.couponData.discountCents)}</span></div>` : ""}<div class="model-sum"><span>${state.delivery === "pickup" ? "Retirada" : "Taxa de entrega"}</span><span>${state.delivery === "pickup" ? "—" : deliveryFee() ? money(deliveryFee()) : "Escolha o bairro"}</span></div><div class="model-sum total"><b>Total</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-checkout ${state.cart.length ? "" : "disabled"}>Prosseguir para identificação →</button><button type="button" class="model-link" data-model-close>Continuar escolhendo</button></div>`}</div>`;
+  }
+  function checkoutView() {
+    const step = state.step;
+    const saveDetails = `<label class="model-remember"><input type="checkbox" data-model-remember ${state.rememberDetails ? "checked" : ""}><span>Lembrar meus dados neste aparelho</span></label><p class="model-privacy-note">Nome, telefone e endereço ficam salvos só neste navegador.</p>`;
+    return `<div class="model-checkout-steps">${["Identificação", "Entrega", "Pagamento"].map((label, index) => `<span class="${step === index ? "current" : ""}">${index + 1} <small>${label}</small></span>`).join("")}</div><div class="model-checkout-body">${step === 0 ? `<h3>Como podemos te chamar?</h3><label class="model-field">Nome<input id="model-name" value="${esc(state.customerName)}" placeholder="Seu nome" autocomplete="name"></label><label class="model-field">WhatsApp<input id="model-phone" value="${esc(state.phone)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="tel"></label>${saveDetails}${localStorage.getItem(DETAILS_KEY) ? '<button type="button" class="model-forget-details" data-model-forget-details>Apagar dados lembrados neste aparelho</button>' : ""}` : step === 1 ? `<h3>Como quer receber?</h3><div class="model-choice"><button type="button" class="${state.delivery === "delivery" ? "chosen" : ""}" data-model-delivery="delivery">Entrega</button><button type="button" class="${state.delivery === "pickup" ? "chosen" : ""}" data-model-delivery="pickup">Retirada</button></div>${state.delivery === "delivery" ? `<label class="model-field">Endereço<input id="model-address" value="${esc(state.address)}" placeholder="Rua, número, complemento" autocomplete="street-address"></label><label class="model-field">Bairro<select id="model-zone"><option value="">Selecione seu bairro</option>${state.zones.map((zone) => `<option value="${esc(zone.id)}" ${String(state.zoneId) === String(zone.id) ? "selected" : ""}>${esc(zone.name)} — ${money(zone.fee)}</option>`).join("")}</select></label>` : ""}<label class="model-field">Agendamento<select id="model-schedule"><option value="">Assim que possível</option>${state.schedule.flatMap((day) => day.slots.map((slot) => `<option value="${esc(slot.value)}" ${state.scheduleValue === slot.value ? "selected" : ""}>${esc(day.label)} · ${esc(slot.time)}</option>`)).join("")}</select></label><label class="model-field">Observações<textarea id="model-notes" rows="3" placeholder="Alguma observação para o pedido?">${esc(state.notes)}</textarea></label>` : `<h3>Forma de pagamento</h3>${["Pix", "Cartão de crédito", "Cartão de débito", "Dinheiro"].map((method) => `<button type="button" class="model-pay ${state.payment === method ? "chosen" : ""}" data-model-payment="${method}">${method}<span>${state.payment === method ? "✓" : "○"}</span></button>`).join("")}<label class="model-field">Colheres descartáveis (${money(state.store?.spoonPriceCents || 10)} cada)<input id="model-spoons" type="number" min="0" max="${state.store?.maxSpoons || 10}" value="${state.spoons || 0}"></label><p class="model-warning">O pedido será registrado e a loja confirmará o pagamento.</p>`}</div><div class="model-drawer-bottom"><div class="model-sum total"><b>Total estimado</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-next ${state.submitting ? "disabled" : ""}>${step < 2 ? "Continuar →" : state.submitting ? "Enviando pedido…" : "Enviar pedido"}</button>${step > 0 ? '<button type="button" class="model-link" data-model-back>Voltar</button>' : ""}</div>`;
+  }
+  function renderOverlay() {
+    const r = root(),
+      overlay = r.querySelector("#model-overlay");
+    const scrollTargets = [".model-modal", ".model-cart-scroll"];
+    const savedScroll = scrollTargets.map(
+      (selector) => overlay.querySelector(selector)?.scrollTop ?? null,
+    );
+    const pageX = window.scrollX,
+      pageY = window.scrollY;
+    overlay.innerHTML = state.active
+      ? builder()
+      : state.drawer
+        ? cartDrawer()
+        : "";
+    r.classList.toggle("model-locked", Boolean(state.active || state.drawer));
+    requestAnimationFrame(() => {
+      scrollTargets.forEach((selector, index) => {
+        const element = overlay.querySelector(selector);
+        if (element && savedScroll[index] !== null)
+          element.scrollTop = savedScroll[index];
+      });
+      if (window.scrollX !== pageX || window.scrollY !== pageY)
+        window.scrollTo(pageX, pageY);
+    });
+  }
+  function renderSticky() {
+    const count = document.querySelector("#cart-count");
+    if (count) count.textContent = String(cartCount());
+    const sticky = root()?.querySelector("#model-sticky");
+    if (!sticky) return;
+    sticky.classList.toggle("hidden", !state.cart.length);
+    sticky.innerHTML = `<span>🛍 <b>${cartCount()} ${cartCount() === 1 ? "item" : "itens"}</b></span><strong>${money(total())}</strong><button type="button" data-model-open-drawer>Finalizar pedido →</button>`;
+  }
+  function toast(text, action = null) {
+    const element = root()?.querySelector("#model-toast");
+    if (!element) return;
+    element.replaceChildren(document.createTextNode(text));
+    if (action?.href) {
+      const link = document.createElement("a");
+      link.className = "model-toast-link";
+      link.href = action.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = action.label;
+      element.append(" ", link);
+    }
+    element.classList.add("on");
+    clearTimeout(element._hideTimer);
+    element._hideTimer = setTimeout(
+      () => element.classList.remove("on"),
+      action ? 15000 : 5000,
+    );
+  }
+  function orderWhatsAppUrl(order) {
+    const number = String(
+      order.whatsappNumber || state.store?.whatsappNumber || "",
+    ).replace(/\D/g, "");
+    if (!/^\d{10,15}$/.test(number)) return null;
+    const items = (order.items || [])
+      .map(
+        (item) =>
+          `• ${item.quantity}× ${item.product} (${item.size}) — ${money(item.lineTotalCents)}\n  ${(item.options || []).map((option) => `${option.name}${Number(option.layers) > 1 ? ` (${option.layers} camadas)` : ""}`).join(", ") || "Sem adicionais"}`,
+      )
+      .join("\n");
+    const delivery =
+      order.fulfillment === "pickup"
+        ? "Retirada na loja"
+        : `Entrega (${order.neighborhood}): ${money(order.deliveryFeeCents)}`;
+    const lines = [
+      `Olá! Quero confirmar o pedido ${order.orderCode} no Açaí da Roça.`,
+      "",
+      items,
+      "",
+      `Subtotal: ${money(order.subtotalCents)}`,
+      order.comboDiscountCents
+        ? `Desconto combo: -${money(order.comboDiscountCents)}`
+        : "",
+      order.discountCents
+        ? `Desconto do cupom ${order.couponCode || ""}: -${money(order.discountCents)}`
+        : "",
+      delivery,
+      `TOTAL: ${money(order.totalCents)}`,
+      "",
+      `Nome: ${order.customerName}`,
+      `Telefone: ${order.phone}`,
+      order.fulfillment === "pickup" ? "" : `Endereço: ${order.address}`,
+      `Pagamento: ${order.paymentMethod || "A combinar"}`,
+      order.changeFor ? `Troco para: R$ ${order.changeFor}` : "",
+      order.scheduledFor
+        ? `Agendamento: ${new Date(order.scheduledFor).toLocaleString("pt-BR")}`
+        : "Entrega: assim que possível",
+      order.notes ? `Observações: ${order.notes}` : "",
+      "",
+      "O pedido foi registrado pelo site.",
+    ].filter(Boolean);
+    const url = new URL(`https://wa.me/${number}`);
+    url.searchParams.set("text", lines.join("\n"));
+    return url.toString();
+  }
+  function openBuilder(id) {
+    const product = state.products.find((p) => Number(p.id) === Number(id));
+    if (!product) return;
+    state.active = { productId: product.id };
+    state.draft = {
+      sizeId:
+        product.sizes.find((size) => !size.soldOut)?.id || product.sizes[0]?.id,
+      optionIds: [],
+      optionLayers: {},
+      quantity: 1,
+      note: "",
+      sauceId: null,
+      favoriteName: "",
+    };
+    renderOverlay();
+  }
+  function addDraft(openDrawer = false) {
+    const product = selectedProduct(),
+      draft = state.draft,
+      size = productSize(product, draft?.sizeId);
+    if (!product || !size || size.soldOut)
+      return toast("Escolha um tamanho disponível.");
+    const ids = allDraftIds(draft),
+      names = ids.map((id) => optionById(id)?.name).filter(Boolean);
+    const unit =
+      Number(size.price) +
+      ids.reduce(
+        (sum, id) =>
+          sum +
+          layerPrice(optionById(id)?.price, layerCount(draft.optionLayers, id)),
+        0,
+      );
+    const optionLayers = Object.fromEntries(
+      ids
+        .map((id) => [id, layerCount(draft.optionLayers, id)])
+        .filter(([, count]) => count > 1),
+    );
+    state.cart.push({
+      id: `${Date.now()}-${Math.random()}`,
+      product,
+      sizeId: size.id,
+      optionIds: ids,
+      optionLayers,
+      optionNames: names,
+      quantity: draft.quantity,
+      note: draft.note,
+      unitPriceCents: unit,
+    });
+    persistCart();
+    state.active = null;
+    state.drawer = openDrawer;
+    state.checkout = false;
+    toast("Adicionado à sacola!");
+    renderCatalog();
+    renderOverlay();
+  }
+  function addFavoriteToCart(favorite) {
+    const product = state.products.find(
+      (p) => String(p.id) === String(favorite.productId),
+    );
+    const size = productSize(product, favorite.sizeId);
+    const ids = [
+      ...new Set([
+        ...(favorite.optionIds || []).map(Number),
+        ...(favorite.sauceId ? [Number(favorite.sauceId)] : []),
+      ]),
+    ];
+    const options = ids.map(optionById);
+    if (!product || !size || size.soldOut)
+      return toast("Este produto ou tamanho não está mais disponível.");
+    if (options.some((option) => !option))
+      return toast(
+        "Uma opção deste favorito saiu do cardápio. Edite ou remova esse favorito.",
+      );
+    if (
+      options.filter((option) => option.category === "topping").length >
+      Number(state.store?.maxFreeToppings || 5)
+    )
+      return toast("Este favorito ultrapassa o limite de acompanhamentos.");
+    if (options.filter((option) => option.category === "syrup").length > 1)
+      return toast("Este favorito contém mais de uma calda.");
+    const optionLayers = {};
+    for (const option of options) {
+      const count = layerCount(favorite.optionLayers || {}, option.id);
+      if (count > 1 && !isPaidOption(option))
+        return toast("Uma camada extra deste favorito não é mais válida.");
+      if (count > 1) optionLayers[option.id] = count;
+    }
+    const unitPriceCents =
+      Number(size.price) +
+      options.reduce(
+        (sum, option) =>
+          sum + layerPrice(option.price, optionLayers[option.id] || 1),
+        0,
+      );
+    state.cart.push({
+      id: `${Date.now()}-${Math.random()}`,
+      product,
+      sizeId: size.id,
+      optionIds: ids,
+      optionLayers,
+      optionNames: options.map((option) => option.name),
+      quantity: 1,
+      note: String(favorite.note || "").slice(0, 1000),
+      unitPriceCents,
+    });
+    persistCart();
+    state.category = "Favoritos";
+    state.drawer = true;
+    state.checkout = false;
+    toast(`“${favorite.name}” foi adicionado à sacola.`);
+    renderCatalog();
+    renderOverlay();
+  }
+  function saveFavorite() {
+    const product = selectedProduct(),
+      draft = state.draft;
+    const nameInput = root().querySelector("[data-model-favorite-name]");
+    const name = String(nameInput?.value || "").trim();
+    if (name.length < 2 || name.length > 40)
+      return toast("Dê um nome de 2 a 40 caracteres para o favorito.");
+    if (state.favorites.length >= 20)
+      return toast(
+        "Você já salvou 20 favoritos. Remova um para adicionar outro.",
+      );
+    const size = productSize(product, draft?.sizeId);
+    if (!product || !size || size.soldOut)
+      return toast("Escolha um tamanho disponível antes de salvar.");
+    draft.note = root().querySelector("[data-model-note]")?.value || "";
+    const ids = allDraftIds(draft);
+    const optionLayers = Object.fromEntries(
+      ids
+        .map((id) => [id, layerCount(draft.optionLayers, id)])
+        .filter(([, count]) => count > 1),
+    );
+    const favorite = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      productId: product.id,
+      sizeId: size.id,
+      optionIds: ids.filter((id) => id !== Number(draft.sauceId)),
+      sauceId: draft.sauceId || null,
+      optionLayers,
+      note: String(draft.note || "").slice(0, 1000),
+      savedAt: new Date().toISOString(),
+    };
+    state.favorites.unshift(favorite);
+    persistFavorites();
+    toast(`“${name}” foi salvo em Favoritos.`);
+  }
+  function validateCoupon() {
+    const code = root().querySelector("#model-coupon")?.value.trim();
+    if (!code) return;
+    const revision = state.cartRevision;
+    const query = new URLSearchParams({
+      code,
+      subtotalCents: String(subtotal()),
+      itemCount: String(cartCount()),
+    });
+    api(`/coupons/validate?${query}`)
+      .then((value) => {
+        if (revision !== state.cartRevision) return;
+        state.coupon = code;
+        state.couponData = value;
+        state.drawer = true;
+        renderOverlay();
+        toast("Cupom validado.");
+      })
+      .catch((error) => toast(error.message));
+  }
   function syncCheckoutFields() {
     const r = root();
-    const name = r.querySelector('#model-name');
-    const phone = r.querySelector('#model-phone');
-    const address = r.querySelector('#model-address');
-    const zone = r.querySelector('#model-zone');
+    const name = r.querySelector("#model-name"),
+      phone = r.querySelector("#model-phone"),
+      address = r.querySelector("#model-address"),
+      zone = r.querySelector("#model-zone"),
+      notes = r.querySelector("#model-notes");
     if (name) state.customerName = name.value.trim();
     if (phone) state.phone = phone.value.trim();
     if (address) state.address = address.value.trim();
     if (zone) state.zoneId = zone.value;
-    const notes = r.querySelector('#model-notes');
     if (notes) state.notes = notes.value.trim();
+    const remember = r.querySelector("[data-model-remember]");
+    if (remember) state.rememberDetails = remember.checked;
   }
-
+  function rememberCustomerDetails() {
+    try {
+      if (!state.rememberDetails) {
+        localStorage.removeItem(DETAILS_KEY);
+        return true;
+      }
+      localStorage.setItem(
+        DETAILS_KEY,
+        JSON.stringify({
+          customerName: state.customerName,
+          phone: state.phone,
+          address: state.address,
+          zoneId: state.zoneId,
+        }),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
   async function sendOrder() {
     if (state.submitting || !state.cart.length) return;
     syncCheckoutFields();
-    const name = String(state.customerName || '').trim();
-    const phone = String(state.phone || '').trim();
-    const address = String(state.address || (state.delivery === 'pickup' ? 'Retirada na loja' : '')).trim();
-    const payment = state.payment || 'Pix';
-    const notes = state.notes || state.cart.map(i => i.note).filter(Boolean).join(' | ');
-    if (!name) return toast('Informe seu nome para continuar.');
-    if (!phone) return toast('Informe seu WhatsApp para continuar.');
-    if (state.delivery === 'delivery' && !address) return toast('Informe o endereço de entrega.');
-    if (state.delivery === 'delivery' && !state.zoneId) return toast('Selecione seu bairro para calcular a entrega.');
+    const name = String(state.customerName || "").trim(),
+      phone = String(state.phone || "").trim();
+    const address = String(
+      state.address || (state.delivery === "pickup" ? "Retirada na loja" : ""),
+    ).trim();
+    const payment = state.payment || "Pix";
+    const notes =
+      state.notes ||
+      state.cart
+        .map((item) => item.note)
+        .filter(Boolean)
+        .join(" | ");
+    if (!name) return toast("Informe seu nome para continuar.");
+    if (!phone) return toast("Informe seu WhatsApp para continuar.");
+    if (state.delivery === "delivery" && !address)
+      return toast("Informe o endereço de entrega.");
+    if (state.delivery === "delivery" && !state.zoneId)
+      return toast("Selecione seu bairro para calcular a entrega.");
+    const whatsappTab = window.open("about:blank", "_blank");
+    if (whatsappTab) whatsappTab.opener = null;
     state.submitting = true;
     renderOverlay();
     try {
-      const result = await api('/orders', { method: 'POST', body: JSON.stringify({ customerName: name, phone, address, zoneId: state.delivery === 'delivery' ? Number(state.zoneId) : undefined, fulfillment: state.delivery, paymentMethod: payment, spoonQuantity: Number(state.spoons || 0), couponCode: state.coupon, notes, scheduledFor: state.scheduleValue || undefined, items: state.cart.map(i => ({ sizeId: i.sizeId, optionIds: i.optionIds, quantity: i.quantity })) }) });
+      const result = await api("/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          customerName: name,
+          phone,
+          address,
+          zoneId:
+            state.delivery === "delivery" ? Number(state.zoneId) : undefined,
+          fulfillment: state.delivery,
+          paymentMethod: payment,
+          spoonQuantity: Number(state.spoons || 0),
+          couponCode: state.coupon,
+          notes,
+          scheduledFor: state.scheduleValue || undefined,
+          items: state.cart.map((item) => ({
+            sizeId: item.sizeId,
+            optionIds: item.optionIds,
+            optionLayers: item.optionLayers || {},
+            quantity: item.quantity,
+          })),
+        }),
+      });
+      const whatsappUrl = orderWhatsAppUrl(result);
+      if (whatsappUrl && whatsappTab) whatsappTab.location.replace(whatsappUrl);
+      else if (whatsappTab) whatsappTab.close();
+      const detailsSaved = rememberCustomerDetails();
       state.cart = [];
       state.drawer = false;
       state.checkout = false;
       state.step = 0;
       state.submitting = false;
-      state.scheduleValue = '';
+      state.scheduleValue = "";
       state.spoons = 0;
       persistCart();
-      toast(`Pedido ${result.orderCode || ''} registrado!`);
+      if (!whatsappUrl)
+        toast(
+          `Pedido ${result.orderCode || ""} registrado, mas o WhatsApp da loja está sem número válido configurado.`,
+        );
+      else if (!whatsappTab)
+        toast(
+          `Pedido ${result.orderCode || ""} registrado. O navegador bloqueou a abertura automática.`,
+          { href: whatsappUrl, label: "Abrir WhatsApp" },
+        );
+      else
+        toast(
+          `Pedido ${result.orderCode || ""} registrado. Confira os dados e toque em Enviar no WhatsApp.`,
+        );
+      if (!detailsSaved)
+        toast(
+          "Pedido registrado; não foi possível salvar seus dados neste navegador.",
+        );
       renderCatalog();
       renderOverlay();
-    } catch (e) {
+    } catch (error) {
+      if (whatsappTab) whatsappTab.close();
       state.submitting = false;
       renderOverlay();
-      toast(e.message);
+      toast(error.message);
     }
   }
-  function bind() { const r = root(); r.addEventListener('click', e => { const cat = e.target.closest('[data-model-category]'); if (cat) { state.category = cat.dataset.modelCategory; state.active = null; state.draft = null; renderCatalog(); renderOverlay(); return; } const open = e.target.closest('[data-model-open]'); if (open) return openBuilder(open.dataset.modelOpen); if (e.target.closest('[data-model-open-drawer]')) { state.drawer = true; state.checkout = false; renderOverlay(); return; } if (e.target.closest('[data-model-close]')) { state.active = null; state.drawer = false; renderOverlay(); return; } if (e.target.closest('[data-model-size]')) { state.draft.sizeId = Number(e.target.closest('[data-model-size]').dataset.modelSize); renderOverlay(); return; } if (e.target.closest('[data-model-option]')) { const id = Number(e.target.closest('[data-model-option]').dataset.modelOption); const ix = state.draft.optionIds.indexOf(id); if (ix >= 0) state.draft.optionIds.splice(ix, 1); else if (state.draft.optionIds.filter(x => state.menu.options.find(o => Number(o.id) === x)?.category === 'topping').length < Number(state.store?.maxFreeToppings || 5) || state.menu.options.find(o => Number(o.id) === id)?.category !== 'topping') state.draft.optionIds.push(id); renderOverlay(); return; } if (e.target.closest('[data-model-sauce]')) { state.draft.sauceId = Number(e.target.closest('[data-model-sauce]').dataset.modelSauce); renderOverlay(); return; } if (e.target.closest('[data-model-qty]')) { state.draft.quantity = Math.min(20, Math.max(1, state.draft.quantity + (e.target.closest('[data-model-qty]').dataset.modelQty === '+' ? 1 : -1))); renderOverlay(); return; } if (e.target.closest('[data-model-add]')) { state.draft.note = r.querySelector('[data-model-note]')?.value || ''; addDraft(); return; } if (e.target.closest('[data-model-remove]')) { state.cart = state.cart.filter(i => i.id !== e.target.closest('[data-model-remove]').dataset.modelRemove); persistCart(); renderOverlay(); renderSticky(); return; } if (e.target.closest('[data-model-cart-qty]')) { const [id, dir] = e.target.closest('[data-model-cart-qty]').dataset.modelCartQty.split(':'); const item = state.cart.find(i => i.id === id); if (item) item.quantity = Math.min(20, Math.max(1, item.quantity + (dir === '+' ? 1 : -1))); persistCart(); renderOverlay(); renderSticky(); return; } if (e.target.closest('[data-model-checkout]')) { state.checkout = true; state.step = 0; renderOverlay(); return; } if (e.target.closest('[data-model-coupon]')) return validateCoupon(); if (e.target.closest('[data-model-delivery]')) { state.delivery = e.target.closest('[data-model-delivery]').dataset.modelDelivery; renderOverlay(); return; } if (e.target.closest('[data-model-payment]')) { state.payment = e.target.closest('[data-model-payment]').dataset.modelPayment; renderOverlay(); return; } if (e.target.closest('[data-model-next]')) { syncCheckoutFields(); if (state.step === 0 && !state.customerName) return toast('Informe seu nome para continuar.'); if (state.step === 0 && !state.phone) return toast('Informe seu WhatsApp para continuar.'); if (state.step === 1 && state.delivery === 'delivery' && !state.address) return toast('Informe o endereço de entrega.'); if (state.step === 1 && state.delivery === 'delivery' && !state.zoneId) return toast('Selecione seu bairro para calcular a entrega.'); if (state.step < 2) { state.step++; renderOverlay(); } else sendOrder(); return; } if (e.target.closest('[data-model-back]')) { state.step--; renderOverlay(); } }); r.addEventListener('change', e => { if (e.target.id === 'model-zone') state.zoneId = e.target.value; if (e.target.id === 'model-schedule') state.scheduleValue = e.target.value; if (e.target.id === 'model-spoons') state.spoons = Math.max(0, Number(e.target.value) || 0); }); }
+  function bind() {
+    const r = root();
+    r.addEventListener("click", (event) => {
+      const category = event.target.closest("[data-model-category]");
+      if (category) {
+        state.category = category.dataset.modelCategory;
+        state.active = null;
+        state.draft = null;
+        renderCatalog();
+        renderOverlay();
+        return;
+      }
+      const open = event.target.closest("[data-model-open]");
+      if (open) return openBuilder(open.dataset.modelOpen);
+      if (event.target.closest("[data-model-open-drawer]")) {
+        state.drawer = true;
+        state.checkout = false;
+        renderOverlay();
+        return;
+      }
+      if (event.target.closest("[data-model-close]")) {
+        state.active = null;
+        state.drawer = false;
+        renderOverlay();
+        return;
+      }
+      const size = event.target.closest("[data-model-size]");
+      if (size) {
+        state.draft.sizeId = Number(size.dataset.modelSize);
+        renderOverlay();
+        return;
+      }
+      const layer = event.target.closest("[data-model-layer]");
+      if (layer) {
+        const [idText, direction] = layer.dataset.modelLayer.split(":");
+        const id = Number(idText),
+          current = layerCount(state.draft.optionLayers, id);
+        state.draft.optionLayers[id] = Math.max(
+          1,
+          Math.min(MAX_LAYERS, current + (direction === "+" ? 1 : -1)),
+        );
+        renderOverlay();
+        return;
+      }
+      const optionButton = event.target.closest("[data-model-option]");
+      if (optionButton) {
+        const id = Number(optionButton.dataset.modelOption),
+          index = state.draft.optionIds.indexOf(id),
+          option = optionById(id);
+        if (index >= 0) {
+          state.draft.optionIds.splice(index, 1);
+          delete state.draft.optionLayers[id];
+        } else if (
+          option?.category !== "topping" ||
+          state.draft.optionIds.filter(
+            (selectedId) => optionById(selectedId)?.category === "topping",
+          ).length < Number(state.store?.maxFreeToppings || 5)
+        )
+          state.draft.optionIds.push(id);
+        else
+          toast(
+            `Escolha até ${Number(state.store?.maxFreeToppings || 5)} acompanhamentos.`,
+          );
+        renderOverlay();
+        return;
+      }
+      const sauce = event.target.closest("[data-model-sauce]");
+      if (sauce) {
+        const id = Number(sauce.dataset.modelSauce);
+        if (Number(state.draft.sauceId) === id) {
+          state.draft.sauceId = null;
+          delete state.draft.optionLayers[id];
+        } else {
+          if (state.draft.sauceId)
+            delete state.draft.optionLayers[state.draft.sauceId];
+          state.draft.sauceId = id;
+        }
+        renderOverlay();
+        return;
+      }
+      if (event.target.closest("[data-model-qty]")) {
+        state.draft.quantity = Math.min(
+          20,
+          Math.max(
+            1,
+            state.draft.quantity +
+              (event.target.closest("[data-model-qty]").dataset.modelQty === "+"
+                ? 1
+                : -1),
+          ),
+        );
+        renderOverlay();
+        return;
+      }
+      if (event.target.closest("[data-model-save-favorite]")) {
+        saveFavorite();
+        return;
+      }
+      if (event.target.closest("[data-model-add]")) {
+        state.draft.note = r.querySelector("[data-model-note]")?.value || "";
+        addDraft();
+        return;
+      }
+      const favoriteAdd = event.target.closest("[data-model-favorite-add]");
+      if (favoriteAdd) {
+        const favorite = state.favorites.find(
+          (item) => String(item.id) === favoriteAdd.dataset.modelFavoriteAdd,
+        );
+        if (favorite) addFavoriteToCart(favorite);
+        return;
+      }
+      const favoriteRemove = event.target.closest(
+        "[data-model-favorite-remove]",
+      );
+      if (favoriteRemove) {
+        state.favorites = state.favorites.filter(
+          (item) =>
+            String(item.id) !== favoriteRemove.dataset.modelFavoriteRemove,
+        );
+        persistFavorites();
+        renderCatalog();
+        toast("Favorito removido.");
+        return;
+      }
+      const remove = event.target.closest("[data-model-remove]");
+      if (remove) {
+        state.cart = state.cart.filter(
+          (item) => String(item.id) !== remove.dataset.modelRemove,
+        );
+        persistCart();
+        renderOverlay();
+        renderSticky();
+        return;
+      }
+      const cartQty = event.target.closest("[data-model-cart-qty]");
+      if (cartQty) {
+        const [id, direction] = cartQty.dataset.modelCartQty.split(":");
+        const item = state.cart.find((entry) => String(entry.id) === id);
+        if (item)
+          item.quantity = Math.min(
+            20,
+            Math.max(1, Number(item.quantity) + (direction === "+" ? 1 : -1)),
+          );
+        persistCart();
+        renderOverlay();
+        renderSticky();
+        return;
+      }
+      if (event.target.closest("[data-model-checkout]")) {
+        state.checkout = true;
+        state.step = 0;
+        renderOverlay();
+        return;
+      }
+      if (event.target.closest("[data-model-coupon]")) return validateCoupon();
+      const delivery = event.target.closest("[data-model-delivery]");
+      if (delivery) {
+        state.delivery = delivery.dataset.modelDelivery;
+        renderOverlay();
+        return;
+      }
+      const payment = event.target.closest("[data-model-payment]");
+      if (payment) {
+        state.payment = payment.dataset.modelPayment;
+        renderOverlay();
+        return;
+      }
+      if (event.target.closest("[data-model-forget-details]")) {
+        try {
+          localStorage.removeItem(DETAILS_KEY);
+        } catch {}
+        state.customerName = "";
+        state.phone = "";
+        state.address = "";
+        state.zoneId = "";
+        state.rememberDetails = false;
+        renderOverlay();
+        toast("Dados lembrados apagados deste aparelho.");
+        return;
+      }
+      if (event.target.closest("[data-model-next]")) {
+        syncCheckoutFields();
+        if (state.step === 0 && !state.customerName)
+          return toast("Informe seu nome para continuar.");
+        if (state.step === 0 && !state.phone)
+          return toast("Informe seu WhatsApp para continuar.");
+        if (state.step === 1 && state.delivery === "delivery" && !state.address)
+          return toast("Informe o endereço de entrega.");
+        if (state.step === 1 && state.delivery === "delivery" && !state.zoneId)
+          return toast("Selecione seu bairro para calcular a entrega.");
+        if (state.step < 2) {
+          state.step++;
+          renderOverlay();
+        } else sendOrder();
+        return;
+      }
+      if (event.target.closest("[data-model-back]")) {
+        state.step--;
+        renderOverlay();
+      }
+    });
+    r.addEventListener("change", (event) => {
+      if (event.target.id === "model-zone") state.zoneId = event.target.value;
+      if (event.target.id === "model-schedule")
+        state.scheduleValue = event.target.value;
+      if (event.target.id === "model-spoons")
+        state.spoons = Math.max(0, Number(event.target.value) || 0);
+      if (event.target.matches("[data-model-remember]")) {
+        state.rememberDetails = event.target.checked;
+        if (!state.rememberDetails) {
+          try {
+            localStorage.removeItem(DETAILS_KEY);
+          } catch {}
+        }
+      }
+    });
+    r.addEventListener("input", (event) => {
+      if (event.target.matches("[data-model-favorite-name]"))
+        state.draft.favoriteName = event.target.value;
+      if (event.target.matches("[data-model-note]"))
+        state.draft.note = event.target.value;
+    });
+  }
+  async function api(path, options = {}) {
+    const token = localStorage.getItem("acaiCustomerToken");
+    const response = await fetch("/api" + path, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
+      ...options,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(data.error || "Não foi possível concluir.");
+    return data;
+  }
   async function init() {
     const r = root();
     if (!r) return;
     r.innerHTML = shell();
     bind();
-    const headerCart = document.querySelector('.header-cta[href="#pedido"]');
-    if (headerCart) headerCart.addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      state.drawer = true;
-      state.checkout = false;
-      renderOverlay();
-    });
-
-    // O catálogo não depende dos horários nem dos dados da loja: não deixe uma chamada lenta escondê-lo.
-    void api('/menu').then(menu => {
-      state.menu = menu;
-      state.zones = menu.zones || [];
-      state.products = (menu.products || []).filter(p => p.sizes?.length);
-      try {
-        state.cart = JSON.parse(localStorage.getItem('acaiModelCart') || '[]').filter(i => i?.product && Number.isInteger(Number(i.quantity)) && Number(i.quantity) > 0 && Number(i.quantity) <= 20 && productSize(i.product, i.sizeId));
-      } catch {
-        state.cart = [];
+    try {
+      const savedDetails = JSON.parse(
+        localStorage.getItem(DETAILS_KEY) || "null",
+      );
+      if (savedDetails) {
+        state.customerName = String(savedDetails.customerName || "");
+        state.phone = String(savedDetails.phone || "");
+        state.address = String(savedDetails.address || "");
+        state.zoneId = String(savedDetails.zoneId || "");
+        state.rememberDetails = true;
       }
-      renderCatalog();
-      if (typeof loadReviews === 'function') loadReviews();
-    }).catch(e => {
-      const grid = r.querySelector('#model-grid');
-      if (grid) grid.innerHTML = `<p class="model-empty" role="alert">${esc(e.message || 'Não foi possível carregar o cardápio. Tente novamente.')}</p>`;
-    });
-
-    // Dados auxiliares chegam em paralelo e nunca bloqueiam a primeira renderização do cardápio.
-    void api('/store').then(storeData => {
-      state.store = storeData;
-      if (typeof store !== 'undefined') store = storeData;
-      if (typeof paintStoreBanner === 'function') paintStoreBanner();
-    }).catch(e => console.warn('Não foi possível carregar as configurações da loja.', e));
-    void api('/schedule-slots').then(schedule => {
-      state.schedule = schedule.days || [];
-      const select = r.querySelector('#model-schedule');
-      if (select) {
-        const selected = select.value || state.scheduleValue;
-        select.innerHTML = `<option value="">Assim que possível</option>${state.schedule.flatMap(d => d.slots.map(x => `<option value="${esc(x.value)}">${esc(d.label)} · ${esc(x.time)}</option>`)).join('')}`;
-        select.value = selected;
-      }
-    }).catch(e => console.warn('Não foi possível carregar os horários de entrega.', e));
+      const favorites = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+      state.favorites = Array.isArray(favorites)
+        ? favorites
+            .filter(
+              (item) =>
+                item &&
+                typeof item === "object" &&
+                String(item.name || "").trim().length >= 2 &&
+                Number.isFinite(Number(item.productId)) &&
+                Number.isFinite(Number(item.sizeId)),
+            )
+            .slice(0, 20)
+        : [];
+    } catch {
+      state.favorites = [];
+    }
+    const header = document.querySelector('.header-cta[href="#pedido"]');
+    if (header && !header.dataset.modelBound) {
+      header.dataset.modelBound = "1";
+      header.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        state.drawer = true;
+        state.checkout = false;
+        renderOverlay();
+      });
+    }
+    // O catálogo não depende dos horários nem das configurações da loja.
+    void api("/menu")
+      .then((menu) => {
+        state.menu = menu;
+        state.zones = menu.zones || [];
+        state.products = (menu.products || []).filter(
+          (product) => product.sizes?.length,
+        );
+        try {
+          state.cart = JSON.parse(
+            localStorage.getItem("acaiModelCart") || "[]",
+          ).filter(
+            (item) =>
+              item?.product &&
+              Number.isInteger(Number(item.quantity)) &&
+              Number(item.quantity) > 0 &&
+              Number(item.quantity) <= 20 &&
+              productSize(item.product, item.sizeId),
+          );
+        } catch {
+          state.cart = [];
+        }
+        renderCatalog();
+        if (typeof loadReviews === "function") loadReviews();
+      })
+      .catch((error) => {
+        const grid = r.querySelector("#model-grid");
+        if (grid)
+          grid.innerHTML = `<p class="model-empty" role="alert">${esc(error.message || "Não foi possível carregar o cardápio. Tente novamente.")}</p>`;
+      });
+    void api("/store")
+      .then((storeData) => {
+        state.store = storeData;
+        if (typeof store !== "undefined") store = storeData;
+        if (typeof paintStoreBanner === "function") paintStoreBanner();
+        renderCatalog();
+      })
+      .catch((error) =>
+        console.warn(
+          "Não foi possível carregar as configurações da loja.",
+          error,
+        ),
+      );
+    void api("/schedule-slots")
+      .then((schedule) => {
+        state.schedule = schedule.days || [];
+      })
+      .catch((error) =>
+        console.warn(
+          "Não foi possível carregar os horários de entrega.",
+          error,
+        ),
+      );
   }
   window.initModelOrderUI = init;
 })();
