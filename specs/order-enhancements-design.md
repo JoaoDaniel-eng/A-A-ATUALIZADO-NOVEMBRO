@@ -34,3 +34,11 @@ Atualizar testes unitários de elegibilidade e fórmula; executar `npm test`, `n
 ## Loja fechada e navegação do checkout
 
 Quando `/api/store` indicar `openNow: false`, o passo de entrega informa que a loja está fechada para pedidos imediatos e convida o cliente a agendar. O cliente precisa selecionar um horário disponível antes de continuar; se não houver horários, a interface informa que é necessário falar com a loja. A validação server-side continua sendo a autoridade final. Durante o checkout, “Voltar” fica sempre visível no topo à esquerda; retorna à etapa anterior ou à sacola na primeira etapa, enquanto “Quase lá” fica centralizado no cabeçalho.
+
+
+## Formatação do WhatsApp e retorno ao cardápio
+
+- A mensagem “Confirmar pedido pelo WhatsApp” separa saudação, itens, valores, previsão e dados do cliente com parágrafos legíveis. Cada item mostra quantidade, produto/tamanho, adicionais (ou “Sem adicionais”) e preço; o resumo inclui subtotal, entrega/retirada, colher, total, previsão, forma de pagamento, agendamento e observações quando aplicável.
+- Para pagamentos via Pix, incluir um emoji de alerta e a frase em negrito indicando que o pedido só será preparado após o envio do comprovante.
+- A tela Pix mostra “Já fiz o Pix” logo abaixo de “Copiar código Pix”; o botão fecha a confirmação e retorna ao cardápio, sem declarar ou verificar pagamento automaticamente.
+- Manter Pix estático, pedidos, banco e regras de preço existentes; invalidar o cache dos assets alterados e validar o texto e a navegação com Playwright.
