@@ -92,3 +92,23 @@ html[data-theme="dark"] .model-cash-options label:focus-within{outline-color:#a9
 
 /* Checkout: retorno sempre visível, título centrado e aviso de agendamento. */
 .model-modal-head.model-checkout-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}.model-checkout-head>h2{grid-column:2;grid-row:1;justify-self:center;margin:0;text-align:center;font-size:22px}.model-checkout-back{grid-column:1;grid-row:1;justify-self:start;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 14px!important;border:1px solid #d7c7df!important;border-radius:24px;background:#f1eaf4!important;color:#442052!important;font-size:13px!important;font-weight:700}.model-checkout-back span{font-size:20px;line-height:1}.model-checkout-back:hover{background:#e7dced!important}.model-checkout-back:focus-visible,.model-checkout-head .model-x:focus-visible{outline:3px solid #7ba548;outline-offset:2px}.model-closed-notice{display:grid;gap:5px;margin:0 0 18px;padding:14px 16px;border:1px solid #edcf9b;border-left:4px solid #ba7a22;border-radius:10px;background:#fff6e7;color:#62451f}.model-closed-notice strong{font-size:13px}.model-closed-notice span{font-size:12px;line-height:1.5}.model-checkout-head .model-x{grid-column:3;grid-row:1;justify-self:end}html[data-theme="dark"] .model-checkout-back{border-color:#70577e!important;background:#33223c!important;color:#f3e9f7!important}html[data-theme="dark"] .model-checkout-back:hover{background:#45304f!important}html[data-theme="dark"] .model-closed-notice{border-color:#8a6534;border-left-color:#e3ae58;background:#382b1d;color:#f6dfb7}html[data-theme="dark"] .model-closed-notice strong{color:#ffe4b3}@media(max-width:520px){.model-modal-head.model-checkout-head{gap:5px;padding:12px 12px}.model-checkout-head>h2{font-size:19px}.model-checkout-back{min-height:40px;padding:0 11px!important;font-size:12px!important}.model-checkout-back span{font-size:18px}.model-closed-notice{padding:12px 13px;margin-bottom:15px}}
+
+
+/* Fotos inteiras no cardápio e no montador: sem zoom/corte no copo. */
+body[data-acai-redesign] .model-order .model-product-card:is(.model-traditional-card, .model-ice-cream-card) .model-product-photo img {
+  object-fit: contain !important;
+  object-position: center !important;
+  padding: 7px;
+}
+body[data-acai-redesign] .model-builder .model-builder-image img {
+  height: clamp(220px, 34vh, 340px);
+  object-fit: contain;
+  object-position: center;
+  background: #f0e8f3;
+}
+@media (max-width: 800px) {
+  body[data-acai-redesign] .model-builder .model-builder-image img {
+    height: 175px;
+    min-height: 175px;
+  }
+}

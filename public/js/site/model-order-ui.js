@@ -253,7 +253,13 @@
   function productCard(product) {
     const size = product.sizes.find((s) => !s.soldOut) || product.sizes[0];
     const available = product.sizes.some((s) => !s.soldOut);
-    return `<article class="model-product-card ${product.type === "ice_cream" ? "model-ice-cream-card" : ""} ${available ? "" : "is-unavailable"}"><div class="model-product-photo"><img src="${esc(imageFor(product))}" alt="${esc(product.name)}" loading="lazy" decoding="async"><span>${esc(typeName(product.type))}</span></div><div class="model-product-info"><h3>${esc(product.name)}</h3><p>${esc(product.description || "Uma combinação cremosa e irresistível.")}</p>${available ? "" : '<p class="model-unavailable-message" role="status">Indisponível no momento</p>'}<div class="model-product-bottom"><strong>${available ? `A partir de<br>${money(size?.price)}` : "Sem tamanhos disponíveis"}</strong><button type="button" class="model-add" data-model-open="${esc(product.id)}" ${available ? "" : 'disabled aria-disabled="true"'}>${available ? "Montar <b>›</b>" : "Indisponível"}</button></div></div></article>`;
+    const imageClass =
+      product.type === "traditional"
+        ? "model-traditional-card"
+        : product.type === "ice_cream"
+          ? "model-ice-cream-card"
+          : "";
+    return `<article class="model-product-card ${imageClass} ${available ? "" : "is-unavailable"}"><div class="model-product-photo"><img src="${esc(imageFor(product))}" alt="${esc(product.name)}" loading="lazy" decoding="async"><span>${esc(typeName(product.type))}</span></div><div class="model-product-info"><h3>${esc(product.name)}</h3><p>${esc(product.description || "Uma combinação cremosa e irresistível.")}</p>${available ? "" : '<p class="model-unavailable-message" role="status">Indisponível no momento</p>'}<div class="model-product-bottom"><strong>${available ? `A partir de<br>${money(size?.price)}` : "Sem tamanhos disponíveis"}</strong><button type="button" class="model-add" data-model-open="${esc(product.id)}" ${available ? "" : 'disabled aria-disabled="true"'}>${available ? "Montar <b>›</b>" : "Indisponível"}</button></div></div></article>`;
   }
   function favoriteCard(favorite) {
     const product = state.products.find(
