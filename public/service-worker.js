@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acai-da-roca-v20261126-home-editorial1';
+const CACHE_NAME = 'acai-da-roca-v20261128-meio-meio1';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -22,8 +22,8 @@ const APP_SHELL = [
   '/js/site/forgot-password.js?v=20261124-acai-redesign2',
   '/js/site/live.js?v=20261124-acai-redesign2',
   '/js/site/store-banner.js?v=20261124-acai-redesign2',
-  '/js/site/model-order-ui.js?v=20261126-sorvete-copos6',
-  '/css/model-order.css?v=20261126-sorvete-copos5',
+  '/js/site/model-order-ui.js?v=20261128-meio-meio1',
+  '/css/model-order.css?v=20261128-meio-meio1',
   '/css/theme-polish.css?v=20261126-theme-polish1',
   '/css/home-editorial.css?v=20261126-home-editorial1',
   '/js/site/builder-steps.js?v=20261125-sacola1',
