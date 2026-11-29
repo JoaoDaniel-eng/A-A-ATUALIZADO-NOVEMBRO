@@ -448,12 +448,12 @@
       ? `<section class="model-pix-countdown ${expired ? "is-finished" : ""}" id="model-pix-countdown-card"><strong id="model-pix-countdown" role="timer" aria-label="Prazo recomendado para pagamento">${pixCountdownText(confirmation.expiresAt)}</strong><div><b id="model-pix-countdown-label">${expired ? "Prazo recomendado encerrado" : "Prazo recomendado para pagar"}</b><p id="model-pix-countdown-message">${expired ? "O código Pix estático ainda pode ser pago. Fale com a loja pelo WhatsApp antes de pagar." : "Se possível, conclua o pagamento nos próximos 10 minutos."}</p></div></section>`
       : "";
     const pixSection = hasPayload
-      ? `${timer}<section class="model-pix-code-section" aria-labelledby="model-pix-code-title"><h3 id="model-pix-code-title">Pix copia e cola</h3><p>Copie o código e cole no aplicativo do seu banco.</p><output class="model-pix-code" id="model-pix-code" tabindex="0" aria-label="Código Pix copia e cola">${esc(confirmation.payload)}</output><button type="button" class="model-pix-copy" data-model-pix-copy>Copiar código Pix</button><p class="model-pix-copy-status" id="model-pix-copy-status" role="status" aria-live="polite"></p></section><p class="model-pix-static-note">Este é um Pix estático e não expira automaticamente. Os 10 minutos são um prazo recomendado, não um bloqueio do código. Se o prazo passar, confirme com a loja pelo WhatsApp antes de pagar.</p>`
+      ? `${timer}<section class="model-pix-code-section" aria-labelledby="model-pix-code-title"><h3 id="model-pix-code-title">Pix copia e cola</h3><p>Copie o código e cole no aplicativo do seu banco.</p><output class="model-pix-code" id="model-pix-code" tabindex="0" aria-label="Código Pix copia e cola">${esc(confirmation.payload)}</output><button type="button" class="model-pix-copy" data-model-pix-copy>Copiar código Pix</button><button type="button" class="model-pix-done" data-model-pix-close>Já fiz o Pix</button><p class="model-pix-copy-status" id="model-pix-copy-status" role="status" aria-live="polite"></p></section><p class="model-pix-static-note">Este é um Pix estático e não expira automaticamente. Os 10 minutos são um prazo recomendado, não um bloqueio do código. Se o prazo passar, confirme com a loja pelo WhatsApp antes de pagar.</p>`
       : `<section class="model-pix-unavailable" role="status"><h3>Não foi possível gerar o código Pix</h3><p>O pedido foi registrado, mas o Pix da loja não está configurado no momento. Use o WhatsApp para combinar o pagamento.</p></section>`;
     const whatsapp = confirmation.whatsappUrl
       ? `<a class="model-pix-whatsapp" href="${esc(confirmation.whatsappUrl)}" target="_blank" rel="noopener noreferrer">Confirmar pedido pelo WhatsApp</a>`
       : `<p class="model-pix-whatsapp-missing">O WhatsApp da loja ainda não está configurado. Anote o pedido ${esc(confirmation.orderCode)} e entre em contato pelos canais da loja.</p>`;
-    return `<div class="model-modal model-pix-confirmation" role="dialog" aria-modal="true" aria-labelledby="model-pix-title"><div class="model-modal-head"><div><span class="model-eyebrow">Pedido registrado</span><h2 id="model-pix-title">Pagamento via Pix</h2></div><button type="button" class="model-x" data-model-pix-close aria-label="Fechar confirmação Pix">×</button></div><div class="model-pix-body"><p class="model-pix-order">Pedido <strong>${esc(confirmation.orderCode || "")}</strong></p><div class="model-pix-total"><span>Total do pedido</span><strong>${money(confirmation.amountCents)}</strong>${confirmation.pixName ? `<small>Recebedor: ${esc(confirmation.pixName)}</small>` : ""}</div>${pixSection}${whatsapp}<button type="button" class="model-pix-back" data-model-pix-close>Voltar ao cardápio</button></div></div>`;
+    return `<div class="model-modal model-pix-confirmation" role="dialog" aria-modal="true" aria-labelledby="model-pix-title"><div class="model-modal-head"><div><span class="model-eyebrow">Pedido registrado</span><h2 id="model-pix-title">Pagamento via Pix</h2></div><button type="button" class="model-x" data-model-pix-close aria-label="Fechar confirmação Pix">×</button></div><div class="model-pix-body"><p class="model-pix-order">Pedido <strong>${esc(confirmation.orderCode || "")}</strong></p><div class="model-pix-total"><span>Total do pedido</span><strong>${money(confirmation.amountCents)}</strong>${confirmation.pixName ? `<small>Recebedor: ${esc(confirmation.pixName)}</small>` : ""}</div>${pixSection}${whatsapp}${hasPayload ? "" : `<button type="button" class="model-pix-back" data-model-pix-close>Voltar ao cardápio</button>`}</div></div>`;
   }
   function updatePixCountdown() {
     const confirmation = state.pixConfirmation;
@@ -604,47 +604,83 @@
       order.whatsappNumber || state.store?.whatsappNumber || "",
     ).replace(/\D/g, "");
     if (!/^\d{10,15}$/.test(number)) return null;
+    const whatsappMoney = (value) => money(value).replace(/\u00a0/g, " ");
     const items = (order.items || [])
-      .map(
-        (item) =>
-          `• ${item.quantity}× ${item.product} (${item.size}) — ${money(item.lineTotalCents)}\n  ${item.halfIceCream ? `${item.halfIceCream.name}; ` : ""}${(item.options || []).map((option) => `${option.name}${Number(option.layers) > 1 ? ` (${option.layers} camadas)` : ""}`).join(", ") || "Sem adicionais"}`,
-      )
-      .join("\n");
+      .map((item) => {
+        const details = [];
+        if (item.halfIceCream?.name)
+          details.push(`Metade com sorvete de ${item.halfIceCream.name}`);
+        details.push(
+          ...(item.options || []).map(
+            (option) =>
+              `${option.name}${Number(option.layers) > 1 ? ` (${option.layers} camadas)` : ""}`,
+          ),
+        );
+        return `- ${item.quantity}x ${item.product} (${item.size})\n  ${details.join(", ") || "Sem adicionais"} — ${whatsappMoney(item.lineTotalCents)}`;
+      })
+      .join("\n\n");
     const delivery =
       order.fulfillment === "pickup"
-        ? "Retirada na loja"
-        : `Entrega (${order.neighborhood}): ${money(order.deliveryFeeCents)}`;
+        ? "Entrega: Retirada na loja"
+        : `Entrega (${order.neighborhood}): ${whatsappMoney(order.deliveryFeeCents)}`;
+    const paymentMethod = order.paymentMethod || "A combinar";
+    const isPix = /pix/i.test(paymentMethod);
+    const estimatedMin = Number(order.estimatedMinutesMin);
+    const estimatedMax = Number(order.estimatedMinutesMax);
+    const estimatedTime =
+      Number.isFinite(estimatedMin) && Number.isFinite(estimatedMax)
+        ? `Previsão estimada: ${estimatedMin} a ${estimatedMax} minutos`
+        : "";
+    const scheduledFor = order.scheduledFor
+      ? `Agendamento: ${new Intl.DateTimeFormat("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23",
+        }).format(new Date(order.scheduledFor))}`
+      : "Agendamento: Assim que possível";
+    const spoon = order.needsSpoon
+      ? `Colher: Sim${Number(order.spoonQuantity) > 1 ? ` (${order.spoonQuantity})` : ""} — ${whatsappMoney(order.spoonCents)}`
+      : "Colher: Não";
     const lines = [
       `Olá! Quero confirmar o pedido ${order.orderCode} no Açaí da Roça.`,
       "",
       items,
       "",
-      `Subtotal: ${money(order.subtotalCents)}`,
+      `Subtotal: ${whatsappMoney(order.subtotalCents)}`,
       order.comboDiscountCents
-        ? `Desconto combo: -${money(order.comboDiscountCents)}`
-        : "",
+        ? `Desconto combo: -${whatsappMoney(order.comboDiscountCents)}`
+        : null,
       order.discountCents
-        ? `Desconto do cupom ${order.couponCode || ""}: -${money(order.discountCents)}`
-        : "",
+        ? `Desconto do cupom ${order.couponCode || ""}: -${whatsappMoney(order.discountCents)}`
+        : null,
       delivery,
-      `TOTAL: ${money(order.totalCents)}`,
+      spoon,
+      `TOTAL: ${whatsappMoney(order.totalCents)}`,
+      estimatedTime,
       "",
       `Nome: ${order.customerName}`,
       `Telefone: ${order.phone}`,
-      order.fulfillment === "pickup" ? "" : `Endereço: ${order.address}`,
-      `Pagamento: ${order.paymentMethod || "A combinar"}`,
-      order.changeFor ? `Troco para: R$ ${order.changeFor}` : "",
-      order.scheduledFor
-        ? `Agendamento: ${new Date(order.scheduledFor).toLocaleString("pt-BR")}`
-        : "Entrega: assim que possível",
-      order.notes ? `Observações: ${order.notes}` : "",
+      order.fulfillment === "pickup" ? null : `Endereço: ${order.address}`,
+      `Forma de pagamento: ${paymentMethod}`,
+      isPix
+        ? "⚠️ *O pedido só será preparado após o envio do comprovante.*"
+        : null,
+      order.changeFor ? `Troco para: R$ ${order.changeFor}` : null,
+      scheduledFor,
+      order.notes ? `Observações: ${order.notes}` : null,
       "",
       "O pedido foi registrado pelo site.",
-    ].filter(Boolean);
+    ].filter((line) => line !== null && line !== undefined);
     const url = new URL(`https://wa.me/${number}`);
     url.searchParams.set("text", lines.join("\n"));
     return url.toString();
   }
+
   function openBuilder(id) {
     const product = state.products.find((p) => Number(p.id) === Number(id));
     if (!product) return;
