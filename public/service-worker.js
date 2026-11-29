@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acai-da-roca-v20261129-whatsapp-paragrafos1';
+const CACHE_NAME = 'acai-da-roca-v20261129-secure-password-reset1';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -19,7 +19,7 @@ const APP_SHELL = [
   '/js/site/push.js?v=20261124-acai-redesign2',
   '/js/site/cart-storage.js?v=20261124-acai-redesign2',
   '/js/site/favorites.js?v=20261124-acai-redesign2',
-  '/js/site/forgot-password.js?v=20261124-acai-redesign2',
+  '/js/site/forgot-password.js?v=20261129-secure-reset1',
   '/js/site/live.js?v=20261124-acai-redesign2',
   '/js/site/store-banner.js?v=20261124-acai-redesign2',
   '/js/site/model-order-ui.js?v=20261129-whatsapp-paragrafos1',
