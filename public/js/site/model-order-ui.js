@@ -150,6 +150,18 @@
     state.products.find(
       (p) => String(p.id) === String(state.active?.productId),
     );
+  const iceCreamProducts = () =>
+    state.products.filter(
+      (p) => p.type === "ice_cream" && p.sizes?.some((size) => !size.soldOut),
+    );
+  const iceCreamById = (id) =>
+    iceCreamProducts().find((p) => Number(p.id) === Number(id));
+  const iceFlavorName = (name) =>
+    String(name || "").replace(/^Sorvete de\s+/i, "");
+  const halfIceCreamName = (id) => {
+    const flavor = iceCreamById(id);
+    return flavor ? `½ açaí + ½ sorvete de ${iceFlavorName(flavor.name)}` : "";
+  };
   const cartCount = () =>
     state.cart.reduce((n, i) => n + Number(i.quantity || 0), 0);
   const itemTotal = (item) =>
@@ -245,10 +257,18 @@
       ...(favorite.optionIds || []),
       ...(favorite.sauceId ? [favorite.sauceId] : []),
     ].some((id) => !optionById(id));
-    const unavailable = !product || !size || size.soldOut || missingOption;
+    const halfName = favorite.halfIceCreamId
+      ? halfIceCreamName(favorite.halfIceCreamId)
+      : "";
+    const invalidHalf =
+      Boolean(favorite.halfIceCreamId) &&
+      (product?.type !== "traditional" || !halfName);
+    const unavailable =
+      !product || !size || size.soldOut || missingOption || invalidHalf;
     const summary = [
       product?.name || "Produto indisponível",
       size?.name || "",
+      halfName,
       optionSummary(
         [
           ...(favorite.optionIds || []),
@@ -313,6 +333,8 @@
       note: "",
       sauceId: null,
       favoriteName: "",
+      halfIceCreamId: null,
+      halfIceCream: false,
     };
     const sizes = product.sizes
       .map(
@@ -343,7 +365,25 @@
         );
       }, 0);
     const traditional = product.type === "traditional";
-    return `<div class="model-modal model-builder" role="dialog" aria-modal="true" aria-label="Montar ${esc(product.name)}"><div class="model-modal-head"><button type="button" data-model-close>← Cardápio</button><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div><div class="model-builder-content"><div class="model-builder-image"><img src="${esc(imageFor(product))}" alt=""><span class="model-eyebrow">MONTE DO SEU JEITO</span><h2>${esc(product.name)}</h2><p>${esc(product.description || "")}</p></div><div class="model-builder-form"><div class="model-step"><b>01</b><div><h3>Escolha o tamanho</h3><p>O preço é atualizado na hora.</p></div></div><div class="model-sizes">${sizes}</div>${traditional ? `<div class="model-step"><b>02</b><div><h3>Acompanhamentos <i>até ${Number(state.store?.maxFreeToppings || 5)} opções</i></h3><p>Em qualquer opção paga, cada camada após a primeira custa R$ 1,00 a menos.</p></div></div><div class="model-options">${toppings || '<p class="model-muted">Nenhuma opção disponível.</p>'}</div><div class="model-step"><b>03</b><div><h3>Escolha 1 calda</h3></div></div><div class="model-options">${syrups || '<p class="model-muted">Nenhuma calda disponível.</p>'}</div><div class="model-step"><b>04</b><div><h3>Adicionais e mousses</h3></div></div><div class="model-options">${extras || '<p class="model-muted">Nenhum adicional disponível.</p>'}</div>` : ""}<label class="model-field">Observação<textarea data-model-note rows="2" maxlength="1000" placeholder="Ex.: banana à parte">${esc(draft.note)}</textarea></label><div class="model-save-favorite"><label class="model-field">Nome para salvar esta combinação<input data-model-favorite-name value="${esc(draft.favoriteName || "")}" maxlength="40" placeholder="Ex.: Meu açaí de sempre"></label><button type="button" class="model-favorite-save" data-model-save-favorite>Salvar nos favoritos</button></div><div class="model-builder-foot"><div class="model-stepper"><button type="button" data-model-qty="-" aria-label="Diminuir quantidade">−</button><b>${draft.quantity}</b><button type="button" data-model-qty="+" aria-label="Aumentar quantidade">+</button></div><button type="button" class="model-primary" data-model-add>Adicionar · ${money(unitPrice * draft.quantity)} 🛍</button></div></div></div></div>`;
+    const customizable = traditional || product.type === "ice_cream";
+    const halfFlavors = iceCreamProducts();
+    const halfChoice = traditional
+      ? `<fieldset class="model-half-choice"><legend>Quer metade açaí e metade sorvete?</legend><label class="model-half-toggle"><input type="checkbox" data-model-half-toggle ${draft.halfIceCream || draft.halfIceCreamId ? "checked" : ""}><span>Sim, quero metade açaí e metade sorvete</span></label>${
+          draft.halfIceCream || draft.halfIceCreamId
+            ? `<div class="model-half-flavors"><span>Qual sorvete?</span>${
+                halfFlavors.length
+                  ? halfFlavors
+                      .map(
+                        (flavor) =>
+                          `<label class="model-half-flavor"><input type="radio" name="model-half-flavor" data-model-half-flavor="${esc(flavor.id)}" ${Number(draft.halfIceCreamId) === Number(flavor.id) ? "checked" : ""}><span>${esc(iceFlavorName(flavor.name))}</span></label>`,
+                      )
+                      .join("")
+                  : '<p class="model-muted">Nenhum sabor de sorvete disponível no momento.</p>'
+              }</div>`
+            : ""
+        }</fieldset>`
+      : "";
+    return `<div class="model-modal model-builder" role="dialog" aria-modal="true" aria-label="Montar ${esc(product.name)}"><div class="model-modal-head"><button type="button" data-model-close>← Cardápio</button><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div><div class="model-builder-content"><div class="model-builder-image"><img src="${esc(imageFor(product))}" alt=""><span class="model-eyebrow">MONTE DO SEU JEITO</span><h2>${esc(product.name)}</h2><p>${esc(product.description || "")}</p></div><div class="model-builder-form"><div class="model-step"><b>01</b><div><h3>Escolha o tamanho</h3><p>O preço é atualizado na hora.</p></div></div><div class="model-sizes">${sizes}</div>${halfChoice}${customizable ? `<div class="model-step"><b>02</b><div><h3>Acompanhamentos <i>até ${Number(state.store?.maxFreeToppings || 5)} opções</i></h3><p>Em qualquer opção paga, cada camada após a primeira custa R$ 1,00 a menos.</p></div></div><div class="model-options">${toppings || '<p class="model-muted">Nenhuma opção disponível.</p>'}</div><div class="model-step"><b>03</b><div><h3>Escolha 1 calda</h3></div></div><div class="model-options">${syrups || '<p class="model-muted">Nenhuma calda disponível.</p>'}</div><div class="model-step"><b>04</b><div><h3>Adicionais e mousses</h3></div></div><div class="model-options">${extras || '<p class="model-muted">Nenhum adicional disponível.</p>'}</div>` : ""}<label class="model-field">Observação<textarea data-model-note rows="2" maxlength="1000" placeholder="Ex.: banana à parte">${esc(draft.note)}</textarea></label><div class="model-save-favorite"><label class="model-field">Nome para salvar esta combinação<input data-model-favorite-name value="${esc(draft.favoriteName || "")}" maxlength="40" placeholder="Ex.: Meu açaí de sempre"></label><button type="button" class="model-favorite-save" data-model-save-favorite>Salvar nos favoritos</button></div><div class="model-builder-foot"><div class="model-stepper"><button type="button" data-model-qty="-" aria-label="Diminuir quantidade">−</button><b>${draft.quantity}</b><button type="button" data-model-qty="+" aria-label="Aumentar quantidade">+</button></div><button type="button" class="model-primary" data-model-add>Adicionar · ${money(unitPrice * draft.quantity)} 🛍</button></div></div></div></div>`;
   }
   function cartDrawer() {
     const items = state.cart
@@ -351,7 +391,11 @@
         const options =
           optionSummary(item.optionIds || [], item.optionLayers || {}) ||
           (item.optionNames || []).join(", ");
-        return `<article class="model-cart-item"><img src="${esc(imageFor(item.product))}" alt="" loading="lazy" decoding="async"><div><div class="model-cart-top"><div><h3>${esc(item.product.name)}</h3><small>${esc(productSize(item.product, item.sizeId)?.name || "")}${options ? ` · ${esc(options)}` : ""}</small>${item.note ? `<small>Obs.: ${esc(item.note)}</small>` : ""}</div><button type="button" data-model-remove="${esc(item.id)}" aria-label="Remover ${esc(item.product.name)}">×</button></div><div class="model-cart-bottom"><div class="model-stepper mini"><button type="button" data-model-cart-qty="${esc(item.id)}:-" aria-label="Diminuir quantidade">−</button><b>${item.quantity}</b><button type="button" data-model-cart-qty="${esc(item.id)}:+" aria-label="Aumentar quantidade">+</button></div><strong>${money(itemTotal(item))}</strong></div></div></article>`;
+        const halfName = item.halfIceCreamId
+          ? halfIceCreamName(item.halfIceCreamId) ||
+            "Sabor de sorvete indisponível"
+          : "";
+        return `<article class="model-cart-item"><img src="${esc(imageFor(item.product))}" alt="" loading="lazy" decoding="async"><div><div class="model-cart-top"><div><h3>${esc(item.product.name)}</h3><small>${esc(productSize(item.product, item.sizeId)?.name || "")}${halfName ? ` · ${esc(halfName)}` : ""}${options ? ` · ${esc(options)}` : ""}</small>${item.note ? `<small>Obs.: ${esc(item.note)}</small>` : ""}</div><button type="button" data-model-remove="${esc(item.id)}" aria-label="Remover ${esc(item.product.name)}">×</button></div><div class="model-cart-bottom"><div class="model-stepper mini"><button type="button" data-model-cart-qty="${esc(item.id)}:-" aria-label="Diminuir quantidade">−</button><b>${item.quantity}</b><button type="button" data-model-cart-qty="${esc(item.id)}:+" aria-label="Aumentar quantidade">+</button></div><strong>${money(itemTotal(item))}</strong></div></div></article>`;
       })
       .join("");
     return `<div class="model-modal model-drawer" role="dialog" aria-modal="true"><div class="model-modal-head"><div><span class="model-eyebrow">SEU PEDIDO</span><h2>${state.checkout ? "Quase lá" : "Sacola da Roça"}</h2></div><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div>${state.checkout ? checkoutView() : `<div class="model-cart-scroll">${items || `<div class="model-empty"><h3>Sua sacola está esperando</h3><p>Escolha um açaí gostoso no cardápio.</p><button type="button" class="model-primary" data-model-close>Voltar ao cardápio</button></div>`}${items ? '<button type="button" class="model-more" data-model-close>＋ Adicionar mais produtos</button>' : ""}</div><div class="model-drawer-bottom"><div class="model-coupon"><input id="model-coupon" value="${esc(state.coupon)}" placeholder="Código do cupom"><button type="button" data-model-coupon>${state.couponData ? "Validado" : "Aplicar"}</button></div><div class="model-sum"><span>Subtotal</span><span>${money(subtotal())}</span></div>${state.couponData ? `<div class="model-sum discount"><span>Desconto do cupom</span><span>−${money(state.couponData.discountCents)}</span></div>` : ""}<div class="model-sum"><span>${state.delivery === "pickup" ? "Retirada" : "Taxa de entrega"}</span><span>${state.delivery === "pickup" ? "—" : deliveryFee() ? money(deliveryFee()) : "Escolha o bairro"}</span></div><div class="model-sum total"><b>Total</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-checkout ${state.cart.length ? "" : "disabled"}>Prosseguir para identificação →</button><button type="button" class="model-link" data-model-close>Continuar escolhendo</button></div>`}</div>`;
@@ -422,7 +466,7 @@
     const items = (order.items || [])
       .map(
         (item) =>
-          `• ${item.quantity}× ${item.product} (${item.size}) — ${money(item.lineTotalCents)}\n  ${(item.options || []).map((option) => `${option.name}${Number(option.layers) > 1 ? ` (${option.layers} camadas)` : ""}`).join(", ") || "Sem adicionais"}`,
+          `• ${item.quantity}× ${item.product} (${item.size}) — ${money(item.lineTotalCents)}\n  ${item.halfIceCream ? `${item.halfIceCream.name}; ` : ""}${(item.options || []).map((option) => `${option.name}${Number(option.layers) > 1 ? ` (${option.layers} camadas)` : ""}`).join(", ") || "Sem adicionais"}`,
       )
       .join("\n");
     const delivery =
@@ -473,6 +517,8 @@
       note: "",
       sauceId: null,
       favoriteName: "",
+      halfIceCreamId: null,
+      halfIceCream: false,
     };
     renderOverlay();
   }
@@ -482,6 +528,13 @@
       size = productSize(product, draft?.sizeId);
     if (!product || !size || size.soldOut)
       return toast("Escolha um tamanho disponível.");
+    if (
+      (draft.halfIceCream || draft.halfIceCreamId) &&
+      (product.type !== "traditional" || !iceCreamById(draft.halfIceCreamId))
+    )
+      return toast(
+        "Escolha um sabor de sorvete disponível para a outra metade.",
+      );
     const ids = allDraftIds(draft),
       names = ids.map((id) => optionById(id)?.name).filter(Boolean);
     const unit =
@@ -506,6 +559,7 @@
       optionNames: names,
       quantity: draft.quantity,
       note: draft.note,
+      halfIceCreamId: draft.halfIceCreamId || null,
       unitPriceCents: unit,
     });
     persistCart();
@@ -528,6 +582,16 @@
       ]),
     ];
     const options = ids.map(optionById);
+    const halfIceCream = favorite.halfIceCreamId
+      ? iceCreamById(favorite.halfIceCreamId)
+      : null;
+    if (
+      favorite.halfIceCreamId &&
+      (product?.type !== "traditional" || !halfIceCream)
+    )
+      return toast(
+        "O sabor de sorvete deste favorito não está mais disponível.",
+      );
     if (!product || !size || size.soldOut)
       return toast("Este produto ou tamanho não está mais disponível.");
     if (options.some((option) => !option))
@@ -564,6 +628,7 @@
       optionNames: options.map((option) => option.name),
       quantity: 1,
       note: String(favorite.note || "").slice(0, 1000),
+      halfIceCreamId: halfIceCream?.id || null,
       unitPriceCents,
     });
     persistCart();
@@ -581,6 +646,11 @@
     const name = String(nameInput?.value || "").trim();
     if (name.length < 2 || name.length > 40)
       return toast("Dê um nome de 2 a 40 caracteres para o favorito.");
+    if (
+      (draft.halfIceCream || draft.halfIceCreamId) &&
+      (product?.type !== "traditional" || !iceCreamById(draft.halfIceCreamId))
+    )
+      return toast("Escolha um sabor de sorvete disponível antes de salvar.");
     if (state.favorites.length >= 20)
       return toast(
         "Você já salvou 20 favoritos. Remova um para adicionar outro.",
@@ -602,6 +672,7 @@
       sizeId: size.id,
       optionIds: ids.filter((id) => id !== Number(draft.sauceId)),
       sauceId: draft.sauceId || null,
+      halfIceCreamId: draft.halfIceCreamId || null,
       optionLayers,
       note: String(draft.note || "").slice(0, 1000),
       savedAt: new Date().toISOString(),
@@ -686,6 +757,14 @@
       return toast("Informe o endereço de entrega.");
     if (state.delivery === "delivery" && !state.zoneId)
       return toast("Selecione seu bairro para calcular a entrega.");
+    if (
+      state.cart.some(
+        (item) => item.halfIceCreamId && !iceCreamById(item.halfIceCreamId),
+      )
+    )
+      return toast(
+        "Um sabor de sorvete da sacola não está mais disponível. Remova esse item e monte novamente.",
+      );
     const whatsappTab = window.open("about:blank", "_blank");
     if (whatsappTab) whatsappTab.opener = null;
     state.submitting = true;
@@ -709,6 +788,7 @@
             sizeId: item.sizeId,
             optionIds: item.optionIds,
             optionLayers: item.optionLayers || {},
+            halfIceCreamId: item.halfIceCreamId || undefined,
             quantity: item.quantity,
           })),
         }),
@@ -953,6 +1033,20 @@
       }
     });
     r.addEventListener("change", (event) => {
+      if (event.target.matches("[data-model-half-toggle]")) {
+        state.draft.halfIceCream = event.target.checked;
+        if (!event.target.checked) state.draft.halfIceCreamId = null;
+        renderOverlay();
+        return;
+      }
+      if (event.target.matches("[data-model-half-flavor]")) {
+        state.draft.halfIceCreamId = Number(
+          event.target.dataset.modelHalfFlavor,
+        );
+        state.draft.halfIceCream = true;
+        renderOverlay();
+        return;
+      }
       if (event.target.id === "model-zone") state.zoneId = event.target.value;
       if (event.target.id === "model-schedule")
         state.scheduleValue = event.target.value;

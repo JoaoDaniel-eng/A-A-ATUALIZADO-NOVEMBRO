@@ -49,20 +49,16 @@ html[data-theme="dark"] .model-builder-image h2,
 html[data-theme="dark"] .model-modal-head h2,
 html[data-theme="dark"] .model-checkout-body h3 { color: #fff !important; }
 
-/* Enquadramento: preservar a foto inteira para não cortar o copo nos cards. */
-.model-product-photo img{object-fit:contain;object-position:center;background:#f0e8f3}
-
-
-/* As fotos verticais dos sorvetes ganham um pouco mais de área para deixar o copo visível no card. */
-.model-ice-cream-card .model-product-photo{height:215px}
-.model-ice-cream-card .model-product-photo img{object-position:center 45%}
-@media(max-width:520px){.model-ice-cream-card .model-product-photo{height:160px}}
-
-/* A foto enviada para Flocos é vertical: preserve a imagem inteira para o copo aparecer completo no card. */
-.model-ice-cream-card .model-product-photo img[src*="sorvete-flocos-copo"]{object-fit:contain;object-position:center;background:#c79c72}
-
-.model-ice-cream-card .model-product-photo img[src*="sorvete-pistache-copo"]{object-fit:contain;object-position:center;background:#c79c72}
-
-.model-ice-cream-card .model-product-photo img[src*="sorvete-ninho-trufado-copo"]{object-fit:contain;object-position:center;background:#c79c72}
-
-.model-toast-link{color:#fff;font-weight:700;text-decoration:underline;margin-left:4px;white-space:nowrap}
+/* Escolha opcional de metade açaí e metade sorvete. */
+.model-half-choice{border:1px solid #ddd2e2;border-radius:12px;padding:14px 16px;margin:0 0 22px;background:#fffefa;color:#30123e}
+.model-half-choice legend{padding:0 6px;font-size:13px;font-weight:700;color:#30123e}
+.model-half-toggle,.model-half-flavor{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer;font-size:12px}
+.model-half-toggle input,.model-half-flavor input{width:18px;height:18px;accent-color:#376b43;flex:none}
+.model-half-flavors{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px;margin:9px 0 0;padding-top:9px;border-top:1px solid #eee6dc}
+.model-half-flavors>span{grid-column:1/-1;font-size:11px;font-weight:700;color:#62566a}
+.model-half-toggle:focus-within,.model-half-flavor:focus-within{outline:2px solid #58266d;outline-offset:2px;border-radius:6px}
+html[data-theme="dark"] .model-half-choice{background:#24152e;border-color:#6d547c;color:#fff}
+html[data-theme="dark"] .model-half-choice legend,html[data-theme="dark"] .model-half-flavors>span,html[data-theme="dark"] .model-half-flavor{color:#f1e7f5}
+html[data-theme="dark"] .model-half-flavors{border-color:#6d547c}
+html[data-theme="dark"] .model-half-toggle:focus-within,html[data-theme="dark"] .model-half-flavor:focus-within{outline-color:#a9df4c}
+@media(max-width:520px){.model-half-choice{padding:12px;margin-bottom:18px}.model-half-flavors{grid-template-columns:1fr 1fr}}
