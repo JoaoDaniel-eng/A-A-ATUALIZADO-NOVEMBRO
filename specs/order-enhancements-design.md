@@ -22,3 +22,15 @@ O meio a meio usa o campo já suportado `halfIceCreamId` e o snapshot `halfIceCr
 ## Verificação prevista
 
 Atualizar testes unitários de elegibilidade e fórmula; executar `npm test`, `npm run lint` e `npm run format:check`; verificar sintaxe, checkout/favoritos, igualdade dos montadores e seleção meio a meio com Playwright, usando API simulada se a aplicação não puder iniciar sem banco de produção. Revisar os arquivos finais e a integridade do ZIP. Não publicar nem implantar.
+
+## Confirmação pós-pedido via Pix
+
+- Depois de registrar um pedido Pix, mostrar o código copia e cola em destaque, o total e um contador inicial de dez minutos identificado como prazo recomendado.
+- O Pix atual é estático: a interface deve informar que o prazo não é expiração real. Ao zerar, manter o código disponível e orientar a pessoa a confirmar com a loja antes de pagar.
+- O cliente inicia a conversa somente ao tocar em “Confirmar pedido pelo WhatsApp”; não abrir WhatsApp automaticamente para pedidos Pix. A mensagem reutiliza o resumo do pedido já existente.
+- Se o servidor não retornar payload Pix, informar que o pedido foi registrado sem código disponível e orientar contato com a loja. A confirmação pode ser restaurada na mesma aba via `sessionStorage`, com validação dos dados e do destino `https://wa.me/`.
+- Não alterar BR Code, banco, pedidos históricos ou deploy; atualizar cache busting e validar os estados inicial, cópia, prazo concluído e fallback.
+
+## Loja fechada e navegação do checkout
+
+Quando `/api/store` indicar `openNow: false`, o passo de entrega informa que a loja está fechada para pedidos imediatos e convida o cliente a agendar. O cliente precisa selecionar um horário disponível antes de continuar; se não houver horários, a interface informa que é necessário falar com a loja. A validação server-side continua sendo a autoridade final. Durante o checkout, “Voltar” fica sempre visível no topo à esquerda; retorna à etapa anterior ou à sacola na primeira etapa, enquanto “Quase lá” fica centralizado no cabeçalho.
