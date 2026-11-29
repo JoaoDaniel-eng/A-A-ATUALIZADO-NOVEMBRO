@@ -3,14 +3,17 @@
   const root = () => document.querySelector("#model-order");
   const DETAILS_KEY = "acaiCustomerDetails";
   const FAVORITES_KEY = "acaiModelFavorites";
+  const PIX_CONFIRMATION_KEY = "acaiPendingPixConfirmation";
   const MAX_LAYERS = 20;
   const LAYER_DISCOUNT_CENTS = 100;
+  let pixCountdownTimer = null;
   const state = {
     store: null,
     menu: null,
     products: [],
     zones: [],
     schedule: [],
+    scheduleLoaded: false,
     scheduleValue: "",
     cartRevision: 0,
     category: "Todos",
@@ -26,6 +29,9 @@
     address: "",
     notes: "",
     payment: "Pix",
+    needsChange: "",
+    changeFor: "",
+    pixConfirmation: null,
     spoons: 0,
     coupon: "",
     couponData: null,
@@ -246,7 +252,8 @@
   }
   function productCard(product) {
     const size = product.sizes.find((s) => !s.soldOut) || product.sizes[0];
-    return `<article class="model-product-card ${product.type === "ice_cream" ? "model-ice-cream-card" : ""}"><div class="model-product-photo"><img src="${esc(imageFor(product))}" alt="${esc(product.name)}" loading="lazy" decoding="async"><span>${esc(typeName(product.type))}</span></div><div class="model-product-info"><h3>${esc(product.name)}</h3><p>${esc(product.description || "Uma combinação cremosa e irresistível.")}</p><div class="model-product-bottom"><strong>A partir de<br>${money(size?.price)}</strong><button type="button" class="model-add" data-model-open="${esc(product.id)}">Montar <b>›</b></button></div></div></article>`;
+    const available = product.sizes.some((s) => !s.soldOut);
+    return `<article class="model-product-card ${product.type === "ice_cream" ? "model-ice-cream-card" : ""} ${available ? "" : "is-unavailable"}"><div class="model-product-photo"><img src="${esc(imageFor(product))}" alt="${esc(product.name)}" loading="lazy" decoding="async"><span>${esc(typeName(product.type))}</span></div><div class="model-product-info"><h3>${esc(product.name)}</h3><p>${esc(product.description || "Uma combinação cremosa e irresistível.")}</p>${available ? "" : '<p class="model-unavailable-message" role="status">Indisponível no momento</p>'}<div class="model-product-bottom"><strong>${available ? `A partir de<br>${money(size?.price)}` : "Sem tamanhos disponíveis"}</strong><button type="button" class="model-add" data-model-open="${esc(product.id)}" ${available ? "" : 'disabled aria-disabled="true"'}>${available ? "Montar <b>›</b>" : "Indisponível"}</button></div></div></article>`;
   }
   function favoriteCard(favorite) {
     const product = state.products.find(
@@ -398,12 +405,136 @@
         return `<article class="model-cart-item"><img src="${esc(imageFor(item.product))}" alt="" loading="lazy" decoding="async"><div><div class="model-cart-top"><div><h3>${esc(item.product.name)}</h3><small>${esc(productSize(item.product, item.sizeId)?.name || "")}${halfName ? ` · ${esc(halfName)}` : ""}${options ? ` · ${esc(options)}` : ""}</small>${item.note ? `<small>Obs.: ${esc(item.note)}</small>` : ""}</div><button type="button" data-model-remove="${esc(item.id)}" aria-label="Remover ${esc(item.product.name)}">×</button></div><div class="model-cart-bottom"><div class="model-stepper mini"><button type="button" data-model-cart-qty="${esc(item.id)}:-" aria-label="Diminuir quantidade">−</button><b>${item.quantity}</b><button type="button" data-model-cart-qty="${esc(item.id)}:+" aria-label="Aumentar quantidade">+</button></div><strong>${money(itemTotal(item))}</strong></div></div></article>`;
       })
       .join("");
-    return `<div class="model-modal model-drawer" role="dialog" aria-modal="true"><div class="model-modal-head"><div><span class="model-eyebrow">SEU PEDIDO</span><h2>${state.checkout ? "Quase lá" : "Sacola da Roça"}</h2></div><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div>${state.checkout ? checkoutView() : `<div class="model-cart-scroll">${items || `<div class="model-empty"><h3>Sua sacola está esperando</h3><p>Escolha um açaí gostoso no cardápio.</p><button type="button" class="model-primary" data-model-close>Voltar ao cardápio</button></div>`}${items ? '<button type="button" class="model-more" data-model-close>＋ Adicionar mais produtos</button>' : ""}</div><div class="model-drawer-bottom"><div class="model-coupon"><input id="model-coupon" value="${esc(state.coupon)}" placeholder="Código do cupom"><button type="button" data-model-coupon>${state.couponData ? "Validado" : "Aplicar"}</button></div><div class="model-sum"><span>Subtotal</span><span>${money(subtotal())}</span></div>${state.couponData ? `<div class="model-sum discount"><span>Desconto do cupom</span><span>−${money(state.couponData.discountCents)}</span></div>` : ""}<div class="model-sum"><span>${state.delivery === "pickup" ? "Retirada" : "Taxa de entrega"}</span><span>${state.delivery === "pickup" ? "—" : deliveryFee() ? money(deliveryFee()) : "Escolha o bairro"}</span></div><div class="model-sum total"><b>Total</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-checkout ${state.cart.length ? "" : "disabled"}>Prosseguir para identificação →</button><button type="button" class="model-link" data-model-close>Continuar escolhendo</button></div>`}</div>`;
+    const header = state.checkout
+      ? `<div class="model-modal-head model-checkout-head"><button type="button" class="model-checkout-back" data-model-back><span aria-hidden="true">←</span> Voltar</button><h2>Quase lá</h2><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div>`
+      : `<div class="model-modal-head"><div><span class="model-eyebrow">SEU PEDIDO</span><h2>Sacola da Roça</h2></div><button type="button" class="model-x" data-model-close aria-label="Fechar">×</button></div>`;
+    return `<div class="model-modal model-drawer" role="dialog" aria-modal="true">${header}${state.checkout ? checkoutView() : `<div class="model-cart-scroll">${items || `<div class="model-empty"><h3>Sua sacola está esperando</h3><p>Escolha um açaí gostoso no cardápio.</p><button type="button" class="model-primary" data-model-close>Voltar ao cardápio</button></div>`}${items ? '<button type="button" class="model-more" data-model-close>＋ Adicionar mais produtos</button>' : ""}</div><div class="model-drawer-bottom"><div class="model-coupon"><input id="model-coupon" value="${esc(state.coupon)}" placeholder="Código do cupom"><button type="button" data-model-coupon>${state.couponData ? "Validado" : "Aplicar"}</button></div><div class="model-sum"><span>Subtotal</span><span>${money(subtotal())}</span></div>${state.couponData ? `<div class="model-sum discount"><span>Desconto do cupom</span><span>−${money(state.couponData.discountCents)}</span></div>` : ""}<div class="model-sum"><span>${state.delivery === "pickup" ? "Retirada" : "Taxa de entrega"}</span><span>${state.delivery === "pickup" ? "—" : deliveryFee() ? money(deliveryFee()) : "Escolha o bairro"}</span></div><div class="model-sum total"><b>Total</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-checkout ${state.cart.length ? "" : "disabled"}>Prosseguir para identificação →</button><button type="button" class="model-link" data-model-close>Continuar escolhendo</button></div>`}</div>`;
   }
   function checkoutView() {
     const step = state.step;
+    const storeClosed = state.store?.openNow === false;
+    const noScheduleSlots =
+      storeClosed &&
+      state.scheduleLoaded &&
+      !state.schedule.some((day) => day.slots?.length);
     const saveDetails = `<label class="model-remember"><input type="checkbox" data-model-remember ${state.rememberDetails ? "checked" : ""}><span>Lembrar meus dados neste aparelho</span></label><p class="model-privacy-note">Nome, telefone e endereço ficam salvos só neste navegador.</p>`;
-    return `<div class="model-checkout-steps">${["Identificação", "Entrega", "Pagamento"].map((label, index) => `<span class="${step === index ? "current" : ""}">${index + 1} <small>${label}</small></span>`).join("")}</div><div class="model-checkout-body">${step === 0 ? `<h3>Como podemos te chamar?</h3><label class="model-field">Nome<input id="model-name" value="${esc(state.customerName)}" placeholder="Seu nome" autocomplete="name"></label><label class="model-field">WhatsApp<input id="model-phone" value="${esc(state.phone)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="tel"></label>${saveDetails}${localStorage.getItem(DETAILS_KEY) ? '<button type="button" class="model-forget-details" data-model-forget-details>Apagar dados lembrados neste aparelho</button>' : ""}` : step === 1 ? `<h3>Como quer receber?</h3><div class="model-choice"><button type="button" class="${state.delivery === "delivery" ? "chosen" : ""}" data-model-delivery="delivery">Entrega</button><button type="button" class="${state.delivery === "pickup" ? "chosen" : ""}" data-model-delivery="pickup">Retirada</button></div>${state.delivery === "delivery" ? `<label class="model-field">Endereço<input id="model-address" value="${esc(state.address)}" placeholder="Rua, número, complemento" autocomplete="street-address"></label><label class="model-field">Bairro<select id="model-zone"><option value="">Selecione seu bairro</option>${state.zones.map((zone) => `<option value="${esc(zone.id)}" ${String(state.zoneId) === String(zone.id) ? "selected" : ""}>${esc(zone.name)} — ${money(zone.fee)}</option>`).join("")}</select></label>` : ""}<label class="model-field">Agendamento<select id="model-schedule"><option value="">Assim que possível</option>${state.schedule.flatMap((day) => day.slots.map((slot) => `<option value="${esc(slot.value)}" ${state.scheduleValue === slot.value ? "selected" : ""}>${esc(day.label)} · ${esc(slot.time)}</option>`)).join("")}</select></label><label class="model-field">Observações<textarea id="model-notes" rows="3" placeholder="Alguma observação para o pedido?">${esc(state.notes)}</textarea></label>` : `<h3>Forma de pagamento</h3>${["Pix", "Cartão de crédito", "Cartão de débito", "Dinheiro"].map((method) => `<button type="button" class="model-pay ${state.payment === method ? "chosen" : ""}" data-model-payment="${method}">${method}<span>${state.payment === method ? "✓" : "○"}</span></button>`).join("")}<label class="model-field">Colheres descartáveis (${money(state.store?.spoonPriceCents || 10)} cada)<input id="model-spoons" type="number" min="0" max="${state.store?.maxSpoons || 10}" value="${state.spoons || 0}"></label><p class="model-warning">O pedido será registrado e a loja confirmará o pagamento.</p>`}</div><div class="model-drawer-bottom"><div class="model-sum total"><b>Total estimado</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-next ${state.submitting ? "disabled" : ""}>${step < 2 ? "Continuar →" : state.submitting ? "Enviando pedido…" : "Enviar pedido"}</button>${step > 0 ? '<button type="button" class="model-link" data-model-back>Voltar</button>' : ""}</div>`;
+    const scheduleControl = `<label class="model-field">Agendamento<select id="model-schedule"><option value="" ${state.scheduleValue ? "" : "selected"}>${storeClosed ? "Selecione um horário para agendar" : "Assim que possível"}</option>${state.schedule.flatMap((day) => day.slots.map((slot) => `<option value="${esc(slot.value)}" ${state.scheduleValue === slot.value ? "selected" : ""}>${esc(day.label)} · ${esc(slot.time)}</option>`)).join("")}</select></label>`;
+    const changeControls =
+      state.payment === "Dinheiro"
+        ? `<fieldset class="model-cash-change"><legend>Precisa de troco?</legend><div class="model-cash-options"><label><input type="radio" name="model-needs-change" value="yes" ${state.needsChange === "yes" ? "checked" : ""}><span>Sim, preciso</span></label><label><input type="radio" name="model-needs-change" value="no" ${state.needsChange === "no" ? "checked" : ""}><span>Não preciso</span></label></div>${state.needsChange === "yes" ? `<label class="model-field" for="model-change-for">Troco para quanto?<input id="model-change-for" type="text" inputmode="decimal" autocomplete="off" maxlength="9" value="${esc(state.changeFor)}" placeholder="Ex.: 50,00" aria-describedby="model-change-help"></label><small id="model-change-help">Informe um valor igual ou maior que ${money(total())}.</small>` : ""}</fieldset>`
+        : "";
+    const paymentStep = `<h3>Forma de pagamento</h3>${["Pix", "Cartão de crédito", "Cartão de débito", "Dinheiro"].map((method) => `<button type="button" class="model-pay ${state.payment === method ? "chosen" : ""}" data-model-payment="${method}">${method}<span>${state.payment === method ? "✓" : "○"}</span></button>`).join("")}${changeControls}<label class="model-field">Colheres descartáveis (${money(state.store?.spoonPriceCents || 10)} cada)<input id="model-spoons" type="number" min="0" max="${state.store?.maxSpoons || 10}" value="${state.spoons || 0}"></label><p class="model-warning">O pedido será registrado e a loja confirmará o pagamento.</p>`;
+    const content =
+      step === 0
+        ? `<h3>Como podemos te chamar?</h3><label class="model-field">Nome<input id="model-name" value="${esc(state.customerName)}" placeholder="Seu nome" autocomplete="name"></label><label class="model-field">WhatsApp<input id="model-phone" value="${esc(state.phone)}" placeholder="(00) 00000-0000" inputmode="tel" autocomplete="tel"></label>${saveDetails}${localStorage.getItem(DETAILS_KEY) ? '<button type="button" class="model-forget-details" data-model-forget-details>Apagar dados lembrados neste aparelho</button>' : ""}`
+        : step === 1
+          ? `${storeClosed ? `<aside class="model-closed-notice" role="status"><strong>Loja fechada para pedidos imediatos</strong><span>${noScheduleSlots ? "Não há horários disponíveis para agendamento no momento. Fale com a loja para combinar seu pedido." : "Agende seu pedido escolhendo um horário disponível abaixo."}</span></aside>` : ""}<h3>Como quer receber?</h3><div class="model-choice"><button type="button" class="${state.delivery === "delivery" ? "chosen" : ""}" data-model-delivery="delivery">Entrega</button><button type="button" class="${state.delivery === "pickup" ? "chosen" : ""}" data-model-delivery="pickup">Retirada</button></div>${state.delivery === "delivery" ? `<label class="model-field">Endereço<input id="model-address" value="${esc(state.address)}" placeholder="Rua, número, complemento" autocomplete="street-address"></label><label class="model-field">Bairro<select id="model-zone"><option value="">Selecione seu bairro</option>${state.zones.map((zone) => `<option value="${esc(zone.id)}" ${String(state.zoneId) === String(zone.id) ? "selected" : ""}>${esc(zone.name)} — ${money(zone.fee)}</option>`).join("")}</select></label>` : ""}${scheduleControl}<label class="model-field">Observações<textarea id="model-notes" rows="3" placeholder="Alguma observação para o pedido?">${esc(state.notes)}</textarea></label>`
+          : paymentStep;
+    return `<div class="model-checkout-steps">${["Identificação", "Entrega", "Pagamento"].map((label, index) => `<span class="${step === index ? "current" : ""}">${index + 1} <small>${label}</small></span>`).join("")}</div><div class="model-checkout-body">${content}</div><div class="model-drawer-bottom"><div class="model-sum total"><b>Total estimado</b><b>${money(total())}</b></div><button type="button" class="model-primary full" data-model-next ${state.submitting ? "disabled" : ""}>${step < 2 ? "Continuar →" : state.submitting ? "Enviando pedido…" : "Enviar pedido"}</button></div>`;
+  }
+  function pixCountdownText(expiresAt) {
+    const seconds = Math.max(
+      0,
+      Math.ceil((Number(expiresAt) - Date.now()) / 1000),
+    );
+    const minutes = Math.floor(seconds / 60);
+    return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+  function pixConfirmationView() {
+    const confirmation = state.pixConfirmation;
+    const hasPayload = Boolean(confirmation?.payload);
+    const expired = hasPayload && Number(confirmation.expiresAt) <= Date.now();
+    const timer = hasPayload
+      ? `<section class="model-pix-countdown ${expired ? "is-finished" : ""}" id="model-pix-countdown-card"><strong id="model-pix-countdown" role="timer" aria-label="Prazo recomendado para pagamento">${pixCountdownText(confirmation.expiresAt)}</strong><div><b id="model-pix-countdown-label">${expired ? "Prazo recomendado encerrado" : "Prazo recomendado para pagar"}</b><p id="model-pix-countdown-message">${expired ? "O código Pix estático ainda pode ser pago. Fale com a loja pelo WhatsApp antes de pagar." : "Se possível, conclua o pagamento nos próximos 10 minutos."}</p></div></section>`
+      : "";
+    const pixSection = hasPayload
+      ? `${timer}<section class="model-pix-code-section" aria-labelledby="model-pix-code-title"><h3 id="model-pix-code-title">Pix copia e cola</h3><p>Copie o código e cole no aplicativo do seu banco.</p><output class="model-pix-code" id="model-pix-code" tabindex="0" aria-label="Código Pix copia e cola">${esc(confirmation.payload)}</output><button type="button" class="model-pix-copy" data-model-pix-copy>Copiar código Pix</button><p class="model-pix-copy-status" id="model-pix-copy-status" role="status" aria-live="polite"></p></section><p class="model-pix-static-note">Este é um Pix estático e não expira automaticamente. Os 10 minutos são um prazo recomendado, não um bloqueio do código. Se o prazo passar, confirme com a loja pelo WhatsApp antes de pagar.</p>`
+      : `<section class="model-pix-unavailable" role="status"><h3>Não foi possível gerar o código Pix</h3><p>O pedido foi registrado, mas o Pix da loja não está configurado no momento. Use o WhatsApp para combinar o pagamento.</p></section>`;
+    const whatsapp = confirmation.whatsappUrl
+      ? `<a class="model-pix-whatsapp" href="${esc(confirmation.whatsappUrl)}" target="_blank" rel="noopener noreferrer">Confirmar pedido pelo WhatsApp</a>`
+      : `<p class="model-pix-whatsapp-missing">O WhatsApp da loja ainda não está configurado. Anote o pedido ${esc(confirmation.orderCode)} e entre em contato pelos canais da loja.</p>`;
+    return `<div class="model-modal model-pix-confirmation" role="dialog" aria-modal="true" aria-labelledby="model-pix-title"><div class="model-modal-head"><div><span class="model-eyebrow">Pedido registrado</span><h2 id="model-pix-title">Pagamento via Pix</h2></div><button type="button" class="model-x" data-model-pix-close aria-label="Fechar confirmação Pix">×</button></div><div class="model-pix-body"><p class="model-pix-order">Pedido <strong>${esc(confirmation.orderCode || "")}</strong></p><div class="model-pix-total"><span>Total do pedido</span><strong>${money(confirmation.amountCents)}</strong>${confirmation.pixName ? `<small>Recebedor: ${esc(confirmation.pixName)}</small>` : ""}</div>${pixSection}${whatsapp}<button type="button" class="model-pix-back" data-model-pix-close>Voltar ao cardápio</button></div></div>`;
+  }
+  function updatePixCountdown() {
+    const confirmation = state.pixConfirmation;
+    if (!confirmation?.payload || !confirmation.expiresAt) return;
+    const seconds = Math.max(
+      0,
+      Math.ceil((Number(confirmation.expiresAt) - Date.now()) / 1000),
+    );
+    const countdown = root()?.querySelector("#model-pix-countdown");
+    if (countdown)
+      countdown.textContent = pixCountdownText(confirmation.expiresAt);
+    if (seconds === 0) {
+      const card = root()?.querySelector("#model-pix-countdown-card");
+      if (card) card.classList.add("is-finished");
+      const label = root()?.querySelector("#model-pix-countdown-label");
+      if (label) label.textContent = "Prazo recomendado encerrado";
+      const message = root()?.querySelector("#model-pix-countdown-message");
+      if (message)
+        message.textContent =
+          "O código Pix estático ainda pode ser pago. Fale com a loja pelo WhatsApp antes de pagar.";
+      clearInterval(pixCountdownTimer);
+      pixCountdownTimer = null;
+    }
+  }
+  function startPixCountdown() {
+    clearInterval(pixCountdownTimer);
+    pixCountdownTimer = null;
+    updatePixCountdown();
+    if (
+      state.pixConfirmation?.payload &&
+      Number(state.pixConfirmation.expiresAt) > Date.now()
+    )
+      pixCountdownTimer = setInterval(updatePixCountdown, 1000);
+  }
+  function persistPixConfirmation() {
+    try {
+      if (state.pixConfirmation)
+        sessionStorage.setItem(
+          PIX_CONFIRMATION_KEY,
+          JSON.stringify(state.pixConfirmation),
+        );
+      else sessionStorage.removeItem(PIX_CONFIRMATION_KEY);
+    } catch {}
+  }
+  async function copyPixPayload() {
+    const payload = state.pixConfirmation?.payload;
+    if (!payload) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(payload);
+      copied = true;
+    } catch {}
+    if (!copied) {
+      const temporary = document.createElement("textarea");
+      temporary.value = payload;
+      temporary.setAttribute("readonly", "");
+      temporary.style.position = "fixed";
+      temporary.style.left = "-9999px";
+      document.body.append(temporary);
+      temporary.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch {}
+      temporary.remove();
+    }
+    const status = root()?.querySelector("#model-pix-copy-status");
+    if (status)
+      status.textContent = copied
+        ? "Código copiado. Cole no aplicativo do seu banco."
+        : "Não foi possível copiar automaticamente. Selecione e copie o código acima.";
+  }
+  function closePixConfirmation() {
+    clearInterval(pixCountdownTimer);
+    pixCountdownTimer = null;
+    state.pixConfirmation = null;
+    state.active = null;
+    state.drawer = false;
+    state.checkout = false;
+    state.step = 0;
+    persistPixConfirmation();
+    renderOverlay();
   }
   function renderOverlay() {
     const r = root(),
@@ -414,12 +545,22 @@
     );
     const pageX = window.scrollX,
       pageY = window.scrollY;
-    overlay.innerHTML = state.active
-      ? builder()
-      : state.drawer
-        ? cartDrawer()
-        : "";
-    r.classList.toggle("model-locked", Boolean(state.active || state.drawer));
+    overlay.innerHTML = state.pixConfirmation
+      ? pixConfirmationView()
+      : state.active
+        ? builder()
+        : state.drawer
+          ? cartDrawer()
+          : "";
+    r.classList.toggle(
+      "model-locked",
+      Boolean(state.active || state.drawer || state.pixConfirmation),
+    );
+    if (state.pixConfirmation) startPixCountdown();
+    else {
+      clearInterval(pixCountdownTimer);
+      pixCountdownTimer = null;
+    }
     requestAnimationFrame(() => {
       scrollTargets.forEach((selector, index) => {
         const element = overlay.querySelector(selector);
@@ -713,6 +854,12 @@
     if (address) state.address = address.value.trim();
     if (zone) state.zoneId = zone.value;
     if (notes) state.notes = notes.value.trim();
+    const needsChange = r.querySelector(
+      'input[name="model-needs-change"]:checked',
+    );
+    if (needsChange) state.needsChange = needsChange.value;
+    const changeFor = r.querySelector("#model-change-for");
+    if (changeFor) state.changeFor = changeFor.value.trim();
     const remember = r.querySelector("[data-model-remember]");
     if (remember) state.rememberDetails = remember.checked;
   }
@@ -757,6 +904,24 @@
       return toast("Informe o endereço de entrega.");
     if (state.delivery === "delivery" && !state.zoneId)
       return toast("Selecione seu bairro para calcular a entrega.");
+    if (payment === "Dinheiro") {
+      if (!["yes", "no"].includes(state.needsChange))
+        return toast("Informe se precisa de troco.");
+      if (state.needsChange === "yes") {
+        const amountText = String(state.changeFor || "").trim();
+        const amount = Number(amountText.replace(",", "."));
+        if (
+          !/^\d{1,6}(?:[.,]\d{1,2})?$/.test(amountText) ||
+          !Number.isFinite(amount) ||
+          amount <= 0
+        )
+          return toast("Informe um valor válido para o troco, como 50,00.");
+        if (Math.round(amount * 100) < total())
+          return toast(
+            "O valor informado para o troco precisa ser igual ou maior que o total do pedido.",
+          );
+      }
+    }
     if (
       state.cart.some(
         (item) => item.halfIceCreamId && !iceCreamById(item.halfIceCreamId),
@@ -765,7 +930,8 @@
       return toast(
         "Um sabor de sorvete da sacola não está mais disponível. Remova esse item e monte novamente.",
       );
-    const whatsappTab = window.open("about:blank", "_blank");
+    const whatsappTab =
+      payment === "Pix" ? null : window.open("about:blank", "_blank");
     if (whatsappTab) whatsappTab.opener = null;
     state.submitting = true;
     renderOverlay();
@@ -780,6 +946,11 @@
             state.delivery === "delivery" ? Number(state.zoneId) : undefined,
           fulfillment: state.delivery,
           paymentMethod: payment,
+          needsChange: payment === "Dinheiro" ? state.needsChange : "no",
+          changeFor:
+            payment === "Dinheiro" && state.needsChange === "yes"
+              ? state.changeFor.trim()
+              : "",
           spoonQuantity: Number(state.spoons || 0),
           couponCode: state.coupon,
           notes,
@@ -794,7 +965,22 @@
         }),
       });
       const whatsappUrl = orderWhatsAppUrl(result);
-      if (whatsappUrl && whatsappTab) whatsappTab.location.replace(whatsappUrl);
+      if (payment === "Pix") {
+        const payload =
+          typeof result.pix?.payload === "string"
+            ? result.pix.payload.slice(0, 2048)
+            : "";
+        state.pixConfirmation = {
+          orderCode: String(result.orderCode || "").slice(0, 40),
+          amountCents: Number(result.totalCents) || total(),
+          pixName: String(result.pix?.name || "").slice(0, 60),
+          payload,
+          whatsappUrl,
+          expiresAt: payload ? Date.now() + 10 * 60 * 1000 : 0,
+        };
+        persistPixConfirmation();
+      } else if (whatsappUrl && whatsappTab)
+        whatsappTab.location.replace(whatsappUrl);
       else if (whatsappTab) whatsappTab.close();
       const detailsSaved = rememberCustomerDetails();
       state.cart = [];
@@ -804,8 +990,15 @@
       state.submitting = false;
       state.scheduleValue = "";
       state.spoons = 0;
+      state.needsChange = "";
+      state.changeFor = "";
       persistCart();
-      if (!whatsappUrl)
+      if (payment === "Pix") {
+        if (!state.pixConfirmation.payload)
+          toast(
+            `Pedido ${result.orderCode || ""} registrado, mas o Pix da loja não está configurado.`,
+          );
+      } else if (!whatsappUrl)
         toast(
           `Pedido ${result.orderCode || ""} registrado, mas o WhatsApp da loja está sem número válido configurado.`,
         );
@@ -834,6 +1027,14 @@
   function bind() {
     const r = root();
     r.addEventListener("click", (event) => {
+      if (event.target.closest("[data-model-pix-copy]")) {
+        void copyPixPayload();
+        return;
+      }
+      if (event.target.closest("[data-model-pix-close]")) {
+        closePixConfirmation();
+        return;
+      }
       const category = event.target.closest("[data-model-category]");
       if (category) {
         state.category = category.dataset.modelCategory;
@@ -995,6 +1196,10 @@
       const payment = event.target.closest("[data-model-payment]");
       if (payment) {
         state.payment = payment.dataset.modelPayment;
+        if (state.payment !== "Dinheiro") {
+          state.needsChange = "";
+          state.changeFor = "";
+        }
         renderOverlay();
         return;
       }
@@ -1021,6 +1226,15 @@
           return toast("Informe o endereço de entrega.");
         if (state.step === 1 && state.delivery === "delivery" && !state.zoneId)
           return toast("Selecione seu bairro para calcular a entrega.");
+        if (state.step === 1 && state.store?.openNow === false) {
+          if (!state.scheduleValue)
+            return toast(
+              state.scheduleLoaded &&
+                !state.schedule.some((day) => day.slots?.length)
+                ? "Não há horários disponíveis agora. Fale com a loja para combinar seu pedido."
+                : "A loja está fechada para pedidos imediatos. Escolha um horário para agendar seu pedido.",
+            );
+        }
         if (state.step < 2) {
           state.step++;
           renderOverlay();
@@ -1028,8 +1242,10 @@
         return;
       }
       if (event.target.closest("[data-model-back]")) {
-        state.step--;
+        if (state.step > 0) state.step--;
+        else state.checkout = false;
         renderOverlay();
+        return;
       }
     });
     r.addEventListener("change", (event) => {
@@ -1044,6 +1260,12 @@
           event.target.dataset.modelHalfFlavor,
         );
         state.draft.halfIceCream = true;
+        renderOverlay();
+        return;
+      }
+      if (event.target.matches('input[name="model-needs-change"]')) {
+        state.needsChange = event.target.value;
+        if (state.needsChange === "no") state.changeFor = "";
         renderOverlay();
         return;
       }
@@ -1066,6 +1288,8 @@
         state.draft.favoriteName = event.target.value;
       if (event.target.matches("[data-model-note]"))
         state.draft.note = event.target.value;
+      if (event.target.id === "model-change-for")
+        state.changeFor = event.target.value;
     });
   }
   async function api(path, options = {}) {
@@ -1088,6 +1312,38 @@
     if (!r) return;
     r.innerHTML = shell();
     bind();
+    try {
+      const savedPix = JSON.parse(
+        sessionStorage.getItem(PIX_CONFIRMATION_KEY) || "null",
+      );
+      if (
+        savedPix &&
+        typeof savedPix === "object" &&
+        typeof savedPix.payload === "string" &&
+        savedPix.payload.startsWith("000201") &&
+        savedPix.payload.length <= 2048
+      ) {
+        let whatsappUrl = "";
+        try {
+          const url = new URL(String(savedPix.whatsappUrl || ""));
+          if (url.protocol === "https:" && url.hostname === "wa.me")
+            whatsappUrl = url.href;
+        } catch {}
+        state.pixConfirmation = {
+          orderCode: String(savedPix.orderCode || "").slice(0, 40),
+          amountCents: Math.max(0, Number(savedPix.amountCents) || 0),
+          pixName: String(savedPix.pixName || "").slice(0, 60),
+          payload: savedPix.payload,
+          whatsappUrl,
+          expiresAt: Math.max(0, Number(savedPix.expiresAt) || 0),
+        };
+      }
+    } catch {
+      try {
+        sessionStorage.removeItem(PIX_CONFIRMATION_KEY);
+      } catch {}
+    }
+    if (state.pixConfirmation) renderOverlay();
     try {
       const savedDetails = JSON.parse(
         localStorage.getItem(DETAILS_KEY) || "null",
@@ -1162,6 +1418,10 @@
         if (typeof store !== "undefined") store = storeData;
         if (typeof paintStoreBanner === "function") paintStoreBanner();
         renderCatalog();
+        if (state.checkout && state.step === 1) {
+          syncCheckoutFields();
+          renderOverlay();
+        }
       })
       .catch((error) =>
         console.warn(
@@ -1172,6 +1432,11 @@
     void api("/schedule-slots")
       .then((schedule) => {
         state.schedule = schedule.days || [];
+        state.scheduleLoaded = true;
+        if (state.checkout && state.step === 1) {
+          syncCheckoutFields();
+          renderOverlay();
+        }
       })
       .catch((error) =>
         console.warn(
